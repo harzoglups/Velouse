@@ -255,3 +255,15 @@ func (s *Store) Stations(ctx context.Context) ([]domain.Station, error) {
 	}
 	return out, rows.Err()
 }
+
+// BackupFile writes a consistent copy of the database at src to dst without
+// applying migrations (safe to run next to an older collector).
+func BackupFile(ctx context.Context, src, dst string) error {
+	db, err := sql.Open("sqlite", "file:"+src+"?_pragma=busy_timeout(10000)")
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	_, err = db.ExecContext(ctx, `VACUUM INTO ?`, dst)
+	return err
+}

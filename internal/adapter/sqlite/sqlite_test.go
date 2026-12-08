@@ -103,3 +103,20 @@ func TestStationsRunsStatusAndBackup(t *testing.T) {
 		t.Error("read-only store accepted a write")
 	}
 }
+
+func TestBackupFile(t *testing.T) {
+	s, path := open(t)
+	s.UpsertStations(context.Background(), time.Now(), []domain.Station{{ID: "1", Name: "A"}})
+	dst := filepath.Join(t.TempDir(), "b.db")
+	if err := BackupFile(context.Background(), path, dst); err != nil {
+		t.Fatal(err)
+	}
+	b, err := Open(dst, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	if st, _ := b.Stations(context.Background()); len(st) != 1 {
+		t.Errorf("backup content: %v", st)
+	}
+}

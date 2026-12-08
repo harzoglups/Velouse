@@ -195,12 +195,7 @@ func runBackup(args []string) error {
 	if *out == "" {
 		return errors.New("-out is required")
 	}
-	store, err := sqlite.Open(dbPath(*data), true)
-	if err != nil {
-		return err
-	}
-	defer store.Close()
-	return store.Backup(context.Background(), *out)
+	return sqlite.BackupFile(context.Background(), dbPath(*data), *out)
 }
 
 func runHealthcheck(args []string) error {
