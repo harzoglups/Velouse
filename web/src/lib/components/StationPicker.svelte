@@ -134,7 +134,16 @@
 				<li
 					class="flex items-center gap-1 rounded-full border border-stone-200 bg-stone-50 py-1 pr-1 pl-3 text-sm dark:border-stone-700 dark:bg-stone-800"
 				>
-					<span class="max-w-56 truncate">{byId.get(id)?.name ?? `Station ${id}`}</span>
+					<button
+						type="button"
+						class="max-w-56 truncate text-left hover:underline"
+						title="Voir sur la carte"
+						aria-label="Voir {byId.get(id)?.name ?? id} sur la carte"
+						onclick={() => {
+							const s = byId.get(id);
+							if (s) onlocate?.([s]);
+						}}>{byId.get(id)?.name ?? `Station ${id}`}</button
+					>
 					<button
 						type="button"
 						class="grid size-6 place-items-center rounded-full text-stone-500 hover:bg-stone-200 dark:hover:bg-stone-700"
