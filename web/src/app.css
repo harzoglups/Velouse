@@ -61,3 +61,12 @@ body {
 		color: var(--color-stone-400);
 	}
 }
+
+/* Map hover tooltip (MapLibre popup) */
+.velouse-tip .maplibregl-popup-content {
+	@apply rounded-lg bg-white px-2.5 py-1.5 text-xs leading-snug text-stone-900 shadow-md dark:bg-stone-900 dark:text-stone-100;
+	pointer-events: none;
+}
+.velouse-tip .maplibregl-popup-tip {
+	display: none;
+}

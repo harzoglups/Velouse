@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import type { Map as MLMap, GeoJSONSource, MapMouseEvent } from 'maplibre-gl';
+	import type { Map as MLMap, GeoJSONSource, MapMouseEvent, MapLayerMouseEvent } from 'maplibre-gl';
 	import type { Station } from '#lib/api.ts';
 
 	interface Props {
@@ -26,6 +26,8 @@
 					id: s.id,
 					name: s.name,
 					bikes: s.live ? s.live.mech + s.live.elec : -1,
+					elec: s.live?.elec ?? 0,
+					docks: s.live?.docks ?? 0,
 					open: !!s.live?.renting,
 					role: dep.includes(s.id) ? 1 : arr.includes(s.id) ? 2 : 0
 				}
@@ -122,8 +124,34 @@
 							.sort((a, b) => a.d - b.d)[0];
 						onpick?.(near.id);
 					});
-					m.on('mouseenter', 'stations', () => (m.getCanvas().style.cursor = 'pointer'));
-					m.on('mouseleave', 'stations', () => (m.getCanvas().style.cursor = ''));
+					// hover tooltip (mouse only): name and live state
+					const tip = new maplibregl.Popup({
+						closeButton: false,
+						closeOnClick: false,
+						offset: 10,
+						className: 'velouse-tip'
+					});
+					m.on('mousemove', 'stations', (e: MapLayerMouseEvent) => {
+						const f = e.features?.[0];
+						if (!f) return;
+						m.getCanvas().style.cursor = 'pointer';
+						const p = f.properties as { name: string; bikes: number; elec: number; docks: number; open: boolean };
+						const el = document.createElement('div');
+						const name = document.createElement('strong');
+						name.textContent = p.name;
+						const state = document.createElement('div');
+						state.textContent = !p.open
+							? 'Station fermée'
+							: p.bikes < 0
+								? 'État inconnu'
+								: `${p.bikes} vélo${p.bikes > 1 ? 's' : ''} (${p.elec} élec.) · ${p.docks} place${p.docks > 1 ? 's' : ''}`;
+						el.append(name, state);
+						tip.setLngLat((f.geometry as unknown as { coordinates: [number, number] }).coordinates).setDOMContent(el).addTo(m);
+					});
+					m.on('mouseleave', 'stations', () => {
+						m.getCanvas().style.cursor = '';
+						tip.remove();
+					});
 					map = m;
 				});
 			} catch (e) {
