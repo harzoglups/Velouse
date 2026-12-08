@@ -6,6 +6,7 @@
 //	velouse compact      build day series of complete days now (normally nightly)
 //	velouse import-maxhalford  import the historical archive (Parquet)
 //	velouse rebuild      regenerate live day series from the raw archive
+//	velouse build-ride-matrix  station-to-station bike ride times from an OSRM server
 //	velouse healthcheck  exit 0 if the local /healthz is OK (for Docker)
 //	velouse version
 package main
@@ -29,14 +30,18 @@ import (
 
 	"github.com/harzoglups/velouse/internal/adapter/gbfs"
 	"github.com/harzoglups/velouse/internal/adapter/maxhalford"
+	"github.com/harzoglups/velouse/internal/adapter/osrm"
 	"github.com/harzoglups/velouse/internal/adapter/placesfile"
 	"github.com/harzoglups/velouse/internal/adapter/rawarchive"
+	"github.com/harzoglups/velouse/internal/adapter/ridefile"
 	"github.com/harzoglups/velouse/internal/adapter/sqlite"
+	"github.com/harzoglups/velouse/internal/domain"
 	"github.com/harzoglups/velouse/internal/httpapi"
 	"github.com/harzoglups/velouse/internal/usecase/collect"
 	"github.com/harzoglups/velouse/internal/usecase/compact"
 	"github.com/harzoglups/velouse/internal/usecase/importer"
 	"github.com/harzoglups/velouse/internal/usecase/rebuild"
+	"github.com/harzoglups/velouse/internal/usecase/ride"
 	"github.com/harzoglups/velouse/internal/usecase/search"
 	"github.com/harzoglups/velouse/internal/usecase/stats"
 	"github.com/harzoglups/velouse/internal/webui"
@@ -70,6 +75,8 @@ func main() {
 		err = runImport(args, log)
 	case "rebuild":
 		err = runRebuild(args, log)
+	case "build-ride-matrix":
+		err = runBuildRideMatrix(args, log)
 	case "healthcheck":
 		err = runHealthcheck(args)
 	case "version":
@@ -85,7 +92,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: velouse <collect|serve|backup|compact|import-maxhalford|rebuild|healthcheck|version> [flags]")
+	fmt.Fprintln(os.Stderr, "usage: velouse <collect|serve|backup|compact|import-maxhalford|rebuild|build-ride-matrix|healthcheck|version> [flags]")
 }
 
 func dbPath(dataDir string) string { return filepath.Join(dataDir, "velouse.db") }
@@ -174,6 +181,7 @@ func runServe(args []string, log *slog.Logger) error {
 			Version:      version,
 			Site:         site,
 			Places:       places,
+			Rides:        &ridefile.Watcher{Path: ridePath(*data)},
 			TilesDir:     *tiles,
 		}).Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
@@ -320,4 +328,74 @@ func runRebuild(args []string, log *slog.Logger) error {
 	n, err := r.Run(ctx, time.Now())
 	log.Info("rebuild done", "days", n)
 	return err
+}
+
+func ridePath(data string) string { return filepath.Join(data, "ride", "matrix.json") }
+
+// runBuildRideMatrix asks an OSRM server (bicycle profile) for the ride time
+// between every pair of stations and writes data/ride/matrix.json. The
+// previous matrix is kept if anything looks wrong.
+func runBuildRideMatrix(args []string, log *slog.Logger) error {
+	fs := flag.NewFlagSet("build-ride-matrix", flag.ExitOnError)
+	data := fs.String("data", "./data", "data directory")
+	url := fs.String("osrm", "http://127.0.0.1:5000", "OSRM server URL")
+	minRouted := fs.Float64("min-routed", 0.95, "minimal share of routed pairs to accept the result")
+	fs.Parse(args)
+
+	store, err := sqlite.Open(dbPath(*data), true)
+	if err != nil {
+		return err
+	}
+	stations, err := store.Stations(context.Background())
+	store.Close()
+	if err != nil {
+		return err
+	}
+	if len(stations) < 2 {
+		return errors.New("not enough stations")
+	}
+	pts := make([]osrm.Point, len(stations))
+	m := &ride.Matrix{Generated: time.Now().UTC(), IDs: make([]domain.StationID, len(stations))}
+	for i, s := range stations {
+		pts[i] = osrm.Point{Lat: s.Lat, Lon: s.Lon}
+		m.IDs[i] = s.ID
+	}
+
+	client := &osrm.Client{BaseURL: *url}
+	ctx, stop := signalContext()
+	defer stop()
+	var table [][]*float64
+	for attempt := 1; ; attempt++ { // the server may still be loading its data
+		if table, err = client.Table(ctx, pts); err == nil {
+			break
+		}
+		if attempt == 30 || ctx.Err() != nil {
+			return err
+		}
+		log.Info("waiting for OSRM", "err", err)
+		time.Sleep(5 * time.Second)
+	}
+
+	routed := 0
+	m.Seconds = make([][]int32, len(table))
+	for i, row := range table {
+		m.Seconds[i] = make([]int32, len(row))
+		for j, d := range row {
+			if d == nil {
+				m.Seconds[i][j] = -1
+				continue
+			}
+			m.Seconds[i][j] = int32(*d + 0.5)
+			routed++
+		}
+	}
+	share := float64(routed) / float64(len(table)*len(table))
+	if share < *minRouted {
+		return fmt.Errorf("only %.1f%% of pairs routed, keeping the previous matrix", share*100)
+	}
+	if err := ridefile.Save(ridePath(*data), m); err != nil {
+		return err
+	}
+	log.Info("ride matrix written", "stations", len(stations), "routed", fmt.Sprintf("%.1f%%", share*100))
+	return nil
 }

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/harzoglups/velouse/internal/domain"
+	"github.com/harzoglups/velouse/internal/usecase/ride"
 	"github.com/harzoglups/velouse/internal/usecase/search"
 	"github.com/harzoglups/velouse/internal/usecase/stats"
 )
@@ -388,4 +389,52 @@ func (s *Server) places(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "public, max-age=86400")
 	writeJSON(w, http.StatusOK, map[string]any{"places": res})
+}
+
+// RideMatrix provides the current ride matrix (may be nil).
+type RideMatrix interface {
+	Matrix() *ride.Matrix
+}
+
+func (s *Server) ride(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	dep, err := parseIDs(q.Get("dep"))
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	arr, err := parseIDs(q.Get("arr"))
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	all, err := s.StationsRepo.Stations(r.Context())
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	byID := make(map[domain.StationID]domain.Station, len(all))
+	for _, st := range all {
+		byID[st.ID] = st
+	}
+	pick := func(ids []domain.StationID) []domain.Station {
+		var out []domain.Station
+		for _, id := range ids {
+			if st, ok := byID[id]; ok {
+				out = append(out, st)
+			}
+		}
+		return out
+	}
+	var m *ride.Matrix
+	if s.Rides != nil {
+		m = s.Rides.Matrix()
+	}
+	res, ok := ride.Estimate(m, pick(dep), pick(arr))
+	if !ok {
+		s.fail(w, badRequest("unknown stations"))
+		return
+	}
+	w.Header().Set("Cache-Control", "public, max-age=3600")
+	writeJSON(w, http.StatusOK, res)
 }

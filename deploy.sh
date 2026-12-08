@@ -77,7 +77,7 @@ VERSION="$(cd "$ROOT" && git describe --always --dirty 2>/dev/null || echo dev)"
   go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o dist/velouse ./cmd/velouse)
 ok "dist/velouse ($VERSION, $(du -h "$ROOT/dist/velouse" | cut -f1))"
 
-FILES=(Dockerfile .dockerignore docker-compose.yml dist/velouse)
+FILES=(Dockerfile .dockerignore docker-compose.yml dist/velouse scripts/ride-matrix.sh)
 if [ "$DRY_RUN" = true ]; then
   step "[dry-run] would sync: ${FILES[*]} -> $TARGET:$VPS_PATH"
   (cd "$ROOT" && rsync -avzn --relative "${FILES[@]}" "$TARGET:$VPS_PATH/")
@@ -100,7 +100,7 @@ else
 fi
 
 step "[5/6] Sync and restart"
-remote "mkdir -p $VPS_PATH/data $VPS_PATH/dist"
+remote "mkdir -p $VPS_PATH/data $VPS_PATH/dist $VPS_PATH/scripts"
 if [ "$WITH_TILES" = true ]; then
   [ -f "$LOCAL_TILES_DIR/toulouse.pmtiles" ] || die "no map assets in $LOCAL_TILES_DIR (run scripts/fetch-map-assets.sh)"
   rsync -az --delete "$LOCAL_TILES_DIR/" "$TARGET:$VPS_PATH/data/tiles/"

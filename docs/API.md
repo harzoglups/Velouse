@@ -115,6 +115,15 @@ Recherche de lieux (gares et arrêts, rues, quartiers, points d'intérêt) au fi
 
 La recherche de stations se fait côté client sur `/api/stations`.
 
+## `GET /api/ride`
+
+Durée estimée d'un trajet à vélo. Paramètres : `dep`, `arr` (ids, 1 à 10 chacun). Moyenne des durées station → station de toutes les paires (matrice OSRM, `source: "routes"`) + 1 min de prise/dépose ; si une paire manque, estimation à vol d'oiseau × 1,3 à 15 km/h (`source: "estimate"`).
+
+```json
+{ "minutes": 27, "source": "routes" }
+{ "minutes": 30, "source": "estimate", "distance_km": 7.3 }
+```
+
 ## `GET /api/collector`
 
 État de la collecte : `last_success`, `runs_24h`, `ok_24h`, `stations`, `observations`, `since`.

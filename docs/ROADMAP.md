@@ -66,6 +66,7 @@ Enjeux, pour rester proportionné :
 - [x] Recherche sur la carte : stations et lieux (gares, rues, POI) au fil de la frappe, stations les plus proches d'un lieu
 - [x] Recherche de lieux dans les sélecteurs de « Mon trajet » : choisir un lieu ajoute la station la plus proche ; choisir un lieu ou une station (recherche ou carte) propose les voisines (≤ 600 m, sinon les 2 plus proches) en secours
 - [x] Période analysée au choix (tout, 12, 6, 3 mois, dernier mois, dernière semaine) avec avertissement sous 15 jours analysés
+- [x] Durée de trajet estimée automatiquement (matrice OSRM vélo hebdomadaire, repli à vol d'oiseau), réglable à la main
 
 ## Phase 4 — Plus tard
 - [ ] Filtres jours fériés / vacances scolaires (zone C)

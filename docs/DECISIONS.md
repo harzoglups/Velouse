@@ -114,3 +114,8 @@ Format court : contexte → décision → conséquences. Les plus récentes en b
 ### D25 — Service worker : réseau d'abord pour les pages
 **Contexte** : servir la page depuis le cache en priorité montrait l'ancienne version du site pendant un chargement après chaque déploiement.
 **Décision** : seuls les fichiers de build hachés (`/_app/immutable/`) sont servis depuis le cache en priorité ; pages, API, manifeste et icônes passent par le réseau, le cache ne sert que hors ligne.
+
+### D26 — Durée de trajet : matrice station → station précalculée avec OSRM
+**Contexte** : la durée du trajet était réglée à la main. Options étudiées : service externe (clé, quotas, trajets envoyés à un tiers), moteur OSRM permanent sur le serveur (service de plus, mêmes données à préparer), estimation à vol d'oiseau (imprécise autour de la Garonne, du canal, de la rocade), matrice précalculée.
+**Décision** : chaque semaine (cron sur le serveur, `scripts/ride-matrix.sh`), OSRM v5.27.1 (profil `bicycle`, extrait Geofabrik Midi-Pyrénées) est lancé quelques minutes pour calculer la durée entre toutes les paires de stations → `data/ride/matrix.json` (~1 Mo), rechargé à chaud par `serve`. `/api/ride` renvoie la moyenne des paires départ × arrivée + 1 min de prise/dépose ; si une paire manque (nouvelle station), repli sur distance à vol d'oiseau × 1,3 à 15 km/h.
+**Conséquences** : vraies durées vélo, réponse instantanée, rien ne tourne en permanence, aucun tiers. Durées de station à station uniquement (pas de porte à porte) ; passer à un OSRM permanent (D26 bis) resterait simple car la préparation des données est la même.

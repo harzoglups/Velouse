@@ -2,7 +2,7 @@
 	import { onMount, tick } from 'svelte';
 	import { page } from '$app/state';
 	import { replaceState } from '$app/navigation';
-	import { fetchTrip, PERIODS, type Place, type TripResult as Result } from '#lib/api.ts';
+	import { fetchRide, fetchTrip, PERIODS, type Place, type RideEstimate, type TripResult as Result } from '#lib/api.ts';
 	import { trip, stations } from '#lib/state.svelte.ts';
 	import StationPicker from '#lib/components/StationPicker.svelte';
 	import TimeRange from '#lib/components/TimeRange.svelte';
@@ -77,8 +77,29 @@
 		trip.go = '07:30-09:30';
 		trip.back = '17:00-19:30';
 		trip.withBack = true;
-		trip.ride = 10;
+		trip.rideAuto = true;
 	}
+
+	// Automatic ride time: real bike routes when available (server side),
+	// otherwise a straight-line estimate. The trip is computed once it is known.
+	let rideInfo = $state<RideEstimate | null>(null);
+	let rideKey = $state(''); // stations the current estimate is for
+	$effect(() => {
+		if (!mounted || !trip.ready || !trip.rideAuto) return;
+		const dep = [...trip.dep];
+		const arr = [...trip.arr];
+		const key = dep.join(',') + '>' + arr.join(',');
+		if (key === rideKey) return;
+		fetchRide(dep, arr)
+			.then((r) => {
+				if (!trip.rideAuto) return;
+				trip.ride = r.minutes;
+				rideInfo = r;
+			})
+			.catch(() => (rideInfo = null))
+			.finally(() => (rideKey = key));
+	});
+	const rideReady = $derived(!trip.rideAuto || rideKey === trip.dep.join(',') + '>' + trip.arr.join(','));
 
 	// Keep URL + storage in sync and (re)load results, debounced.
 	$effect(() => {
@@ -90,6 +111,7 @@
 			goRes = backRes = null;
 			return;
 		}
+		if (!rideReady) return; // wait for the ride estimate: avoids computing twice
 		const dep = [...trip.dep];
 		const arr = [...trip.arr];
 		const { go, back, withBack, ride } = trip;
@@ -189,7 +211,37 @@
 			{/if}
 			<div>
 				<label class="label" for="ride">Durée du trajet à vélo : {trip.ride} min</label>
-				<input id="ride" type="range" min="5" max="60" step="5" class="w-full accent-brand-600" bind:value={trip.ride} />
+				<input
+					id="ride"
+					type="range"
+					min="2"
+					max="60"
+					step="1"
+					class="w-full accent-brand-600"
+					bind:value={trip.ride}
+					oninput={() => (trip.rideAuto = false)}
+				/>
+				<p class="mt-1 text-xs text-stone-500">
+					{#if trip.rideAuto}
+						{#if !trip.ready}
+							Estimée automatiquement dès que départ et arrivée sont choisis.
+						{:else if rideInfo?.source === 'routes'}
+							Estimée d’après l’itinéraire vélo entre les stations (moyenne si plusieurs). Ajustez si besoin.
+						{:else if rideInfo}
+							Estimation à vol d’oiseau (≈ {rideInfo.distance_km?.toLocaleString('fr-FR')} km par les rues). Ajustez si besoin.
+						{/if}
+					{:else}
+						Réglée à la main ·
+						<button
+							type="button"
+							class="text-brand-700 underline dark:text-brand-100"
+							onclick={() => {
+								trip.rideAuto = true;
+								rideKey = '';
+							}}>revenir à l’estimation</button
+						>
+					{/if}
+				</p>
 			</div>
 		</div>
 

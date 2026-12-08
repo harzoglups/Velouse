@@ -157,3 +157,13 @@ export async function fetchPlaces(q: string, signal?: AbortSignal): Promise<Plac
 	if (!res.ok) throw new Error(`HTTP ${res.status}`);
 	return (await res.json()).places;
 }
+
+export interface RideEstimate {
+	minutes: number;
+	source: 'routes' | 'estimate';
+	distance_km?: number;
+}
+
+export function fetchRide(dep: string[], arr: string[]) {
+	return get<RideEstimate>('/api/ride', { dep: dep.join(','), arr: arr.join(',') });
+}

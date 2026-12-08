@@ -10,6 +10,8 @@ export class Trip {
 	back = $state('16:00-20:00');
 	withBack = $state(true);
 	ride = $state(20);
+	// true: the ride time follows the estimate; false: set by hand with the slider
+	rideAuto = $state(true);
 	filters = $state<Filters>({ days: '1-5', min: 1, type: 'any', period: '12m' });
 
 	get ready() {
@@ -22,7 +24,7 @@ export class Trip {
 		if (this.arr.length) q.set('arr', this.arr.join(','));
 		q.set('aller', this.go);
 		if (this.withBack) q.set('retour', this.back);
-		q.set('trajet', String(this.ride));
+		if (!this.rideAuto) q.set('trajet', String(this.ride));
 		if (this.filters.days !== '1-5') q.set('jours', this.filters.days);
 		if (this.filters.min > 1) q.set('min', String(this.filters.min));
 		if (this.filters.type === 'electric') q.set('type', 'electrique');
@@ -41,7 +43,8 @@ export class Trip {
 		this.withBack = q.has('retour');
 		if (range.test(q.get('retour') ?? '')) this.back = q.get('retour')!;
 		const ride = Number(q.get('trajet'));
-		if (ride >= 1 && ride <= 120) this.ride = ride;
+		this.rideAuto = !(ride >= 1 && ride <= 120);
+		if (!this.rideAuto) this.ride = ride;
 		this.filters = {
 			days: ['1-5', '6-7', 'all'].includes(q.get('jours') ?? '') ? q.get('jours')! : '1-5',
 			min: Math.min(Math.max(Number(q.get('min')) || 1, 1), 5),

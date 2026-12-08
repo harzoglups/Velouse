@@ -120,3 +120,14 @@ func TestPlacesEndpoint(t *testing.T) {
 		t.Errorf("limit: %d", rec.Code)
 	}
 }
+
+func TestRideEndpointFallsBackToEstimate(t *testing.T) {
+	h := testServer().Handler() // no matrix: straight-line estimate
+	rec := get(t, h, "/api/ride?dep=158&arr=158")
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"source":"estimate"`) {
+		t.Errorf("%d %s", rec.Code, rec.Body)
+	}
+	if rec := get(t, h, "/api/ride?dep=999&arr=158"); rec.Code != 400 {
+		t.Errorf("unknown station: %d", rec.Code)
+	}
+}

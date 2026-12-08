@@ -107,3 +107,19 @@ docker-compose run --rm collect compact --data /data
 # Reconstruction des séries depuis l'archive brute
 docker-compose run --rm collect rebuild --data /data
 ```
+
+## Matrice des durées de trajet (hebdomadaire)
+
+`scripts/ride-matrix.sh` (synchronisé par `deploy.sh`) s'exécute **sur le serveur**, depuis `<VPS_PATH>` :
+
+1. télécharge l'extrait OpenStreetMap Midi-Pyrénées (Geofabrik, ~370 Mo) seulement s'il a changé ;
+2. prépare les données OSRM (profil vélo) dans `data/osrm/` si besoin (quelques minutes, ~1–2 Go) ;
+3. lance un conteneur `velouse-osrm` temporaire, exécute `velouse build-ride-matrix`, puis l'arrête.
+
+La matrice précédente est conservée en cas d'échec (moins de 95 % des paires calculées, OSRM injoignable…). `serve` recharge `data/ride/matrix.json` à chaud (vérification toutes les 5 min).
+
+Planification (crontab de l'utilisateur du serveur, une fois par semaine) :
+
+```cron
+17 4 * * 1 cd <VPS_PATH> && ./scripts/ride-matrix.sh >> data/ride/cron.log 2>&1
+```
