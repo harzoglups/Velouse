@@ -10,8 +10,17 @@
 		loading: boolean;
 		error: string;
 		expectedRows?: number; // skeleton height while loading (avoids layout shift)
+		ride?: number; // minutes: arrival figures are for departure + ride
+		slot?: number; // slot length in minutes
 	}
-	let { title, subtitle, result, loading, error, expectedRows = 8 }: Props = $props();
+	let { title, subtitle, result, loading, error, expectedRows = 8, ride = 0, slot = 15 }: Props = $props();
+
+	// "07:15" + 20 → "07:35"
+	function shift(hhmm: string, minutes: number): string {
+		const t = (+hhmm.slice(0, 2) * 60 + +hhmm.slice(3) + minutes) % 1440;
+		return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+	}
+	const span = (start: string, offset: number) => `${shift(start, offset)}–${shift(start, offset + slot)}`;
 
 	let expanded = $state<string | null>(null);
 
@@ -101,12 +110,15 @@
 					{#if expanded === s.start}
 						<div class="mx-2 mt-1 mb-2 rounded-xl bg-stone-50 p-3 text-sm dark:bg-stone-800/60">
 							<p class="mb-2 text-stone-600 dark:text-stone-300">
-								Départ entre {s.start} et la fin du créneau : souci {oneIn(s.trip_ok)}
-								{#if cause(s.bike_ok, s.dock_ok)}, {cause(s.bike_ok, s.dock_ok)}{/if}.
+								Départ {span(s.start, 0)} : souci {oneIn(s.trip_ok)}{cause(s.bike_ok, s.dock_ok)
+									? `, ${cause(s.bike_ok, s.dock_ok)}`
+									: ''}.
 							</p>
 							<div class="grid gap-3 sm:grid-cols-2">
 								<div>
-									<div class="mb-1 text-xs font-semibold text-dep">Vélo au départ : {pct(s.bike_ok, 1)}</div>
+									<div class="mb-1 text-xs font-semibold text-dep">
+										Vélo au départ, {span(s.start, 0)} : {pct(s.bike_ok, 1)}
+									</div>
 									<ul class="space-y-0.5 text-xs">
 										{#each Object.entries(s.dep_stations) as [id, r] (id)}
 											<li class="flex justify-between gap-2">
@@ -116,7 +128,10 @@
 									</ul>
 								</div>
 								<div>
-									<div class="mb-1 text-xs font-semibold text-arr">Place à l’arrivée : {pct(s.dock_ok, 1)}</div>
+									<div class="mb-1 text-xs font-semibold text-arr">
+										Place à l’arrivée, vers {span(s.start, ride)} : {pct(s.dock_ok, 1)}
+										<span class="block font-normal text-stone-500">(départ + {ride} min)</span>
+									</div>
 									<ul class="space-y-0.5 text-xs">
 										{#each Object.entries(s.arr_stations) as [id, r] (id)}
 											<li class="flex justify-between gap-2">

@@ -256,6 +256,7 @@
 				subtitle="{names(trip.dep)} → {names(trip.arr)} · {dayLabel}, {periodLabel}"
 				result={goRes}
 				expectedRows={rows(trip.go)}
+				ride={trip.ride}
 				{loading}
 				{error}
 			/>
@@ -265,6 +266,7 @@
 					subtitle="{names(trip.arr)} → {names(trip.dep)} · {dayLabel}, {periodLabel}"
 					result={backRes}
 					expectedRows={rows(trip.back)}
+					ride={trip.ride}
 					{loading}
 					{error}
 				/>
