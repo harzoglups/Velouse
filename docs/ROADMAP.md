@@ -46,7 +46,7 @@ Enjeux, pour rester proportionné :
 - [x] Compaction nocturne `observations` → `station_day`
 - [x] `rebuild` depuis l'archive brute
 - [x] `import-maxhalford` (filtre qualité, normalisation des identifiants)
-- [ ] Lancer l'import sur le serveur (août 2023 → dernier mois complet)
+- [x] Import sur le serveur : 31 mois retenus (août 2023 → novembre 2026), 8 écartés (pas trop espacé), 3 absents ; base 80 Mo
 - [x] Use case stats : disponibilité, trajet, heatmap, mensuel
 - [x] Vérification sur les chiffres de l'exploration (écarts de 1 à 5 points, dus à la pondération par minute)
 - [x] API v1 + cache (ETag non nécessaire : `Cache-Control` suffit)

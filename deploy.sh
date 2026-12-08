@@ -78,6 +78,7 @@ fi
 if [ "$SKIP_BACKUP" = false ] && remote "docker ps --format {{.Names}} | grep -qx velouse-collect"; then
   step "[4/6] Database backup"
   TS="$(date +%Y%m%d_%H%M%S)"
+  remote "rm -f $VPS_PATH/data/backups/predeploy.db"
   remote "docker exec velouse-collect /velouse backup --data /data --out /data/backups/predeploy.db"
   mkdir -p "$ROOT/backups"
   scp -q "$TARGET:$VPS_PATH/data/backups/predeploy.db" "$ROOT/backups/velouse_$TS.db"
