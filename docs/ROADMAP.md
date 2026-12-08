@@ -61,7 +61,7 @@ Enjeux, pour rester proportionné :
 - [x] Page À propos (méthode, sources, licences), indicateur de précision
 - [x] PWA (manifest, icônes, service worker)
 - [ ] Lighthouse mobile ≥ 90 (à mesurer en production)
-- [ ] Compression gzip des réponses (vérifier ce que fait le reverse proxy)
+- [x] Compression gzip dans le serveur Go (le reverse proxy ne compresse pas) ; jamais sur les tuiles ni les requêtes Range
 
 ## Phase 4 — Plus tard
 - [ ] Filtres jours fériés / vacances scolaires (zone C)

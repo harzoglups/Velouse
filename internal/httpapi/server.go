@@ -72,7 +72,7 @@ func (s *Server) Handler() http.Handler {
 		mux.Handle("GET /tiles/", tilesHandler(s.TilesDir))
 	}
 	mux.Handle("GET /", siteHandler(site))
-	return securityHeaders(mux)
+	return securityHeaders(withGzip(mux))
 }
 
 type health struct {

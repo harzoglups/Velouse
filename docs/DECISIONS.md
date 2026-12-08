@@ -101,3 +101,7 @@ Format court : contexte → décision → conséquences. Les plus récentes en b
 - Alias `#lib/…` (imports de sous-chemins Node) avec extension explicite (`#lib/api.ts`) à la place de `$lib`.
 - Service worker via `$app/manifest` et `$app/env` (`$service-worker` a disparu).
 - Site 100 % client (`ssr = false`), `adapter-static` avec `fallback: index.html`, sortie dans `internal/webui/dist` (embarqué par `go:embed`).
+
+### D23 — Compression gzip dans le binaire
+**Contexte** : le reverse proxy du serveur ne compresse pas les réponses (`/api/stations` : 113 Ko).
+**Décision** : middleware gzip (stdlib) pour JSON, HTML, JS, CSS, SVG ; jamais pour `/tiles/` ni les requêtes `Range`.
