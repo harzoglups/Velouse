@@ -4,3 +4,5 @@ VPS_USER=user
 VPS_HOST=server.example.org
 VPS_PATH=services/velouse   # relative to the remote home directory
 APP_HOST=velouse.example.org
+# Optional: where scripts/pull-backup.sh stores the off-server copy
+# LOCAL_BACKUP_DIR=~/Backups/velouse

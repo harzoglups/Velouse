@@ -67,7 +67,7 @@ Le shell de connexion du serveur peut ne pas être bash : les commandes distante
 ## Sauvegardes et restauration
 
 - **Nocturne (sur le serveur)** : `VACUUM INTO data/backups/velouse-YYYYMMDD.db` (7 conservées).
-- **Hors serveur** : copier régulièrement `data/raw/` (archive brute, source de vérité) et la dernière sauvegarde, ex. `rsync` vers une machine personnelle ou un stockage objet.
+- **Hors serveur** : `scripts/pull-backup.sh` tire `data/raw/` (jamais supprimé localement) et `data/backups/` (miroir des 7 dernières) vers `LOCAL_BACKUP_DIR` (défaut `~/Backups/velouse`), via les réglages de `deploy.local.conf`. Sur macOS, `scripts/install-backup-agent.sh` l'installe comme agent launchd (à l'ouverture de session puis toutes les 6 h ; journal `~/Library/Logs/velouse-backup.log` ; `--uninstall` pour le retirer).
 - **Restauration de la base** : arrêter `collect`, remplacer `data/velouse.db` par une sauvegarde, relancer `collect`.
 - **Reconstruction complète** *(phase 2)* : `docker-compose run --rm collect rebuild --data /data` régénère la base depuis `data/raw/`.
 

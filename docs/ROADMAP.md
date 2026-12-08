@@ -18,11 +18,28 @@ Objectif : commencer à accumuler l'historique minute le plus tôt possible.
 - [x] Use case `collect` : boucle 60 s, diff, persistance, sync `station_information` quotidienne
 - [x] `serve` minimal : `/healthz` + page « collecte en cours »
 - [x] Dockerfile, docker-compose.yml, deploy.sh, deploy.local.conf.example
-- [ ] Déploiement sur le serveur, vérification HTTPS
+- [x] Déploiement sur le serveur, vérification HTTPS
 - [x] Sauvegarde nocturne de la base (`VACUUM INTO`, 7 conservées)
-- [ ] Copie hors serveur de `data/raw/`
-- [ ] Supervision externe de `/healthz`
+- [x] Copie hors serveur de `data/raw/` (voir « Exploitation »)
+- [ ] Supervision externe de `/healthz` (voir « Exploitation »)
 - [x] Tests : diff, archive, parsing GBFS, store, healthz
+
+## Exploitation — sauvegarde et supervision
+
+Principe : une alerte ou une sauvegarde doit vivre **hors** de ce qu'elle protège. Un cron sur le serveur ne peut pas signaler la panne du serveur lui-même, et une copie sur le même disque ne protège pas d'une panne de disque.
+
+Enjeux, pour rester proportionné :
+- Quelques heures sans collecte = des minutes « inconnues » dans les statistiques, pas une catastrophe. Le vrai risque est de ne **pas s'en apercevoir** pendant des semaines.
+- `data/raw/` est la source de vérité (~250 Mo/an). Sa perte ferait retomber sur l'historique MaxHalford, plus grossier.
+
+### Supervision
+- [ ] *(reporté, à faire)* Moniteur HTTP externe gratuit (ex. UptimeRobot) sur `https://<APP_HOST>/healthz`, toutes les 5 min, alerte par email. Couvre : collecteur bloqué ou planté, serveur éteint, réseau, reverse proxy, certificat expiré.
+- [ ] (Optionnel) Alerte « disque presque plein » sur le serveur.
+
+### Sauvegarde hors serveur
+- [x] Copie de `data/raw/` et `data/backups/` tirée depuis un poste personnel (`scripts/pull-backup.sh`, agent launchd toutes les 6 h) : simple, rattrape son retard dès que le poste est allumé.
+- [ ] Plus tard, si besoin : sauvegarde chiffrée et dédupliquée depuis le serveur (restic vers un stockage objet), indépendante du poste personnel.
+- [ ] Tester une restauration : `rebuild` de la base depuis la copie de `data/raw/` (phase 2).
 
 ## Phase 2 — Données et statistiques
 - [ ] Format `DaySeries` + encodage/décodage (tests)

@@ -89,7 +89,7 @@ Ces définitions sont la référence pour le code et pour les textes du site.
 | Relevés | 1 440/jour × 466 stations |
 | `observations` (changements) | ~100 000–150 000 lignes/jour |
 | `station_day` | 466 × 365 ≈ 170 000 lignes/an, ~300 Mo/an |
-| Archive brute zstd | 1–3 Go/an |
+| Archive brute zstd | ~250 Mo/an mesuré (≈ 0,5 Ko par relevé grâce à la fenêtre zstd de 8 Mo) |
 | Historique MaxHalford importé | ~3 ans, quelques centaines de Mo |
 
 ## 5. Respect des sources
