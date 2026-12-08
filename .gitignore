@@ -1,0 +1,45 @@
+# --- Private / local-only files (NEVER commit) ---
+.env
+.env.*
+!.env.example
+*.local.*
+*.local
+deploy.local.conf
+docs/OPS.local.md
+!deploy.local.conf.example
+
+# --- Data (lives on the server, never in git) ---
+/data/
+/backups/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.parquet
+*.pmtiles
+*.jsonl
+*.jsonl.zst
+
+# --- Go ---
+/bin/
+/dist/
+*.test
+*.out
+coverage.*
+
+# --- Web (SvelteKit) ---
+node_modules/
+/web/build/
+/web/.svelte-kit/
+/web/.vite/
+
+# --- OS / editors ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# --- Logs ---
+*.log

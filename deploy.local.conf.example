@@ -1,0 +1,6 @@
+# Copy to deploy.local.conf (gitignored) and fill in real values.
+# NEVER commit deploy.local.conf.
+VPS_USER=user
+VPS_HOST=server.example.org
+VPS_PATH=~/services/velouse
+APP_HOST=velouse.example.org

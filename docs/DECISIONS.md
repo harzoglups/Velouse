@@ -1,0 +1,66 @@
+# Journal des décisions
+
+Format court : contexte → décision → conséquences. Les plus récentes en bas.
+
+---
+
+### D1 — Collecter nous-mêmes l'historique
+**Contexte** : aucune API officielle ne fournit d'historique de disponibilité pour Toulouse.
+**Décision** : interroger le flux GBFS et stocker l'historique.
+**Conséquences** : la collecte doit tourner sans interruption ; chaque minute perdue l'est définitivement.
+
+### D2 — Fréquence de collecte : 1 minute
+**Contexte** : test du 08/12/2026 : flux rafraîchi chaque minute, ~70 stations changent par minute ; à 5 min, 4 vidages de station invisibles en 15 min.
+**Décision** : un relevé par minute.
+**Conséquences** : en ne stockant que les changements, le volume reste comparable à un relevé complet toutes les 5 min.
+
+### D3 — Garder l'archive brute comme source de vérité
+**Contexte** : utilisateur non spécialiste des bases de données ; crainte d'un mauvais choix de schéma difficile à corriger.
+**Décision** : chaque réponse JSON est archivée (JSONL zstd par jour) avant traitement.
+**Conséquences** : 1–3 Go/an ; tout choix de base ou de schéma devient réversible (`rebuild`).
+
+### D4 — Flux GBFS v3 plutôt que v2
+**Décision** : utiliser la v3. Même contenu que la v2 plus `_is_connected` (borne qui communique), utile pour écarter des valeurs douteuses.
+
+### D5 — Ignorer `last_reported`
+**Contexte** : constaté quasi jamais mis à jour quand les compteurs changent.
+**Décision** : ne pas l'utiliser ; l'horodatage de référence est l'heure de collecte.
+
+### D6 — Amorcer avec l'archive MaxHalford
+**Contexte** : archive publique (MIT) couvrant Toulouse depuis août 2023, pas 10–15 min, sans distinction élec/méca.
+**Décision** : l'importer comme source `archive`, mois de mauvaise qualité écartés (pas médian > 20 min).
+**Conséquences** : statistiques disponibles dès le lancement ; précision affichée selon la source ; citation obligatoire.
+
+### D7 — Go pour le backend
+**Contexte** : souhait d'un langage typé et performant, VPS modeste, peu de relecture de code prévue.
+**Décision** : Go, stdlib en priorité, un seul binaire avec sous-commandes.
+**Alternatives écartées** : Rust (plus complexe pour un gain marginal ici), Kotlin/JVM (empreinte mémoire), Node/TypeScript (moins performant pour le calcul de séries), Python (non souhaité).
+
+### D8 — SQLite
+**Contexte** : un seul écrivain (le collecteur), lectures majoritairement mises en cache, volume < 1 Go/an.
+**Décision** : SQLite en mode WAL via `modernc.org/sqlite` (pur Go, pas de CGO → build statique simple).
+**Alternatives écartées** : PostgreSQL/TimescaleDB (service supplémentaire à administrer, inutile à ce volume). Migration possible plus tard grâce aux ports et à l'archive brute.
+
+### D9 — Séries minute par station et par jour (`DaySeries`)
+**Contexte** : besoin de filtres arbitraires (≥ N vélos, électrique, groupes de stations, décalage trajet) que des agrégats précalculés ne permettent pas.
+**Décision** : stocker une série de 1 440 minutes par station-jour, compressée ; calcul à la volée + cache.
+**Conséquences** : ~300 Mo/an ; requêtes en dizaines de ms ; aucune réagrégation à prévoir quand un nouveau filtre est ajouté.
+
+### D10 — Deux conteneurs pour une même image
+**Décision** : `collect` (seul écrivain) et `serve` (lecture seule) séparés.
+**Conséquences** : déployer l'API ne coupe pas la collecte ; `deploy.sh` ne redémarre `collect` que si nécessaire.
+
+### D11 — Front SvelteKit statique embarqué
+**Contexte** : performances, peu d'appétence pour le design, Android envisagé.
+**Décision** : SvelteKit (adapter-static) + TypeScript + Tailwind + shadcn-svelte, embarqué dans le binaire Go ; PWA, puis Capacitor si une app Android est voulue.
+**Alternatives écartées** : React/Next.js (bundles plus lourds, serveur Node inutile), Flutter (deux bases de code web/mobile).
+
+### D12 — Carte MapLibre + PMTiles auto-hébergé
+**Contexte** : la politique d'usage des tuiles OpenStreetMap interdit un usage intensif par un site public.
+**Décision** : extrait Protomaps de l'agglomération servi par le binaire (requêtes Range).
+
+### D13 — Dépôt public, configuration privée hors dépôt
+**Décision** : aucune donnée privée versionnée ; `deploy.local.conf`, `docs/OPS.local.md` et le `.env` du serveur sont hors git. Voir règle 1 de `AGENTS.md`.
+
+### D14 — Licences
+**Décision** : code sous MIT ; données dérivées sous ODbL (exigence du jeu de données Toulouse Métropole) ; attribution JCDecaux/VélôToulouse, Toulouse Métropole et MaxHalford sur le site et dans le README.
