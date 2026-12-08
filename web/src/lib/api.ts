@@ -53,11 +53,39 @@ export interface MonthlyResult {
 	months: { month: string; ok: Ratio; coverage: number }[];
 }
 
+/** Analysis period, counted back from yesterday (the last complete day). */
+export type Period = 'all' | '12m' | '6m' | '3m' | '1m' | '1w';
+
+export const PERIODS: { value: Period; label: string; short: string; days: number }[] = [
+	{ value: 'all', label: 'Tout l’historique', short: 'tout l’historique', days: 0 },
+	{ value: '12m', label: '12 derniers mois', short: '12 derniers mois', days: 365 },
+	{ value: '6m', label: '6 derniers mois', short: '6 derniers mois', days: 182 },
+	{ value: '3m', label: '3 derniers mois', short: '3 derniers mois', days: 91 },
+	{ value: '1m', label: 'Dernier mois', short: 'dernier mois', days: 30 },
+	{ value: '1w', label: 'Dernière semaine', short: 'dernière semaine', days: 7 }
+];
+
+/** Below this many analysed days, results are flagged as unreliable. */
+export const FEW_DAYS = 15;
+
+function isoDay(d: Date): string {
+	return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** First day (YYYY-MM-DD) of a period ending yesterday. */
+export function periodStart(p: Period): string {
+	const def = PERIODS.find((x) => x.value === p);
+	if (!def || !def.days) return HISTORY_START;
+	const d = new Date();
+	d.setDate(d.getDate() - def.days);
+	return isoDay(d);
+}
+
 export interface Filters {
 	days: string; // "1-5", "6-7", "all"
 	min: number;
 	type: 'any' | 'electric';
-	period: '12m' | 'all';
+	period: Period;
 }
 
 export const HISTORY_START = '2023-08-01';
@@ -82,7 +110,7 @@ function common(f: Filters) {
 		days: f.days,
 		min: f.min > 1 ? f.min : undefined,
 		type: f.type === 'electric' ? 'electric' : undefined,
-		from: f.period === 'all' ? HISTORY_START : undefined
+		from: f.period === '12m' ? undefined : periodStart(f.period)
 	};
 }
 

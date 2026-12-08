@@ -1,4 +1,4 @@
-import { fetchStations, type Filters, type Station } from './api';
+import { fetchStations, PERIODS, type Filters, type Period, type Station } from './api';
 
 const STORAGE_KEY = 'velouse.trip.v1';
 
@@ -26,7 +26,7 @@ export class Trip {
 		if (this.filters.days !== '1-5') q.set('jours', this.filters.days);
 		if (this.filters.min > 1) q.set('min', String(this.filters.min));
 		if (this.filters.type === 'electric') q.set('type', 'electrique');
-		if (this.filters.period === 'all') q.set('periode', 'tout');
+		if (this.filters.period !== '12m') q.set('periode', this.filters.period === 'all' ? 'tout' : this.filters.period);
 		return q;
 	}
 
@@ -46,7 +46,7 @@ export class Trip {
 			days: ['1-5', '6-7', 'all'].includes(q.get('jours') ?? '') ? q.get('jours')! : '1-5',
 			min: Math.min(Math.max(Number(q.get('min')) || 1, 1), 5),
 			type: q.get('type') === 'electrique' ? 'electric' : 'any',
-			period: q.get('periode') === 'tout' ? 'all' : '12m'
+			period: parsePeriod(q.get('periode'))
 		};
 		return true;
 	}
@@ -71,6 +71,11 @@ export class Trip {
 	swap() {
 		[this.dep, this.arr] = [this.arr, this.dep];
 	}
+}
+
+function parsePeriod(v: string | null): Period {
+	if (v === 'tout') return 'all';
+	return PERIODS.some((p) => p.value === v && v !== 'all') ? (v as Period) : '12m';
 }
 
 export const trip = new Trip();

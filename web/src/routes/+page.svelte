@@ -2,7 +2,7 @@
 	import { onMount, tick } from 'svelte';
 	import { page } from '$app/state';
 	import { replaceState } from '$app/navigation';
-	import { fetchTrip, type Place, type TripResult as Result } from '#lib/api.ts';
+	import { fetchTrip, PERIODS, type Place, type TripResult as Result } from '#lib/api.ts';
 	import { trip, stations } from '#lib/state.svelte.ts';
 	import StationPicker from '#lib/components/StationPicker.svelte';
 	import TimeRange from '#lib/components/TimeRange.svelte';
@@ -115,7 +115,7 @@
 	const dayLabel = $derived(
 		({ '1-5': 'jours ouvrés', '6-7': 'week-ends', all: 'tous les jours' } as Record<string, string>)[trip.filters.days] ?? 'jours choisis'
 	);
-	const periodLabel = $derived(trip.filters.period === 'all' ? 'tout l’historique' : '12 derniers mois');
+	const periodLabel = $derived(PERIODS.find((p) => p.value === trip.filters.period)?.short ?? '');
 </script>
 
 <svelte:head><title>Velouse — mon trajet en VélôToulouse</title></svelte:head>
@@ -227,16 +227,13 @@
 					Vélo électrique uniquement
 				</label>
 				<div>
-					<span class="label">Période analysée</span>
-					<div class="flex flex-wrap gap-1.5">
-						{#each [['12m', '12 derniers mois'], ['all', 'Tout l’historique']] as [v, l] (v)}
-							<button
-								type="button"
-								class="btn py-1.5 {trip.filters.period === v ? 'btn-primary' : 'btn-ghost border border-stone-200 dark:border-stone-700'}"
-								onclick={() => (trip.filters.period = v as '12m' | 'all')}>{l}</button
-							>
+					<label class="label" for="period">Période analysée</label>
+					<select id="period" class="input" bind:value={trip.filters.period}>
+						{#each PERIODS as p (p.value)}
+							<option value={p.value}>{p.label}</option>
 						{/each}
-					</div>
+					</select>
+					<p class="mt-1 text-xs text-stone-500">Plus la période est courte, plus elle reflète la situation récente… et moins le résultat est fiable.</p>
 				</div>
 			</div>
 		</details>

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { TripResult, Ratio } from '#lib/api.ts';
+	import { FEW_DAYS, type TripResult, type Ratio } from '#lib/api.ts';
 	import { level, oneIn, pct, plural } from '#lib/format.ts';
 	import { stations } from '#lib/state.svelte.ts';
 
@@ -131,6 +131,13 @@
 				</li>
 			{/each}
 		</ol>
+
+		{#if result.meta.days_used < FEW_DAYS}
+			<p class="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">
+				Peu de données : seulement {plural(result.meta.days_used, 'jour analysé', 'jours analysés')}. Ces chiffres peuvent
+				dépendre d’un événement ponctuel (grève, pluie, travaux) ; élargissez la période pour une tendance plus sûre.
+			</p>
+		{/if}
 
 		<p class="mt-4 text-xs text-stone-500">
 			Calculé sur {plural(result.meta.days_used, 'jour', 'jours')}, minute par minute.

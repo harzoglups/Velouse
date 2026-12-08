@@ -2,7 +2,15 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { fetchHeatmap, fetchMonthly, type HeatmapResult, type MonthlyResult, type Filters } from '#lib/api.ts';
+	import {
+		fetchHeatmap,
+		fetchMonthly,
+		FEW_DAYS,
+		PERIODS,
+		type HeatmapResult,
+		type MonthlyResult,
+		type Filters
+	} from '#lib/api.ts';
 	import { level, pct, plural } from '#lib/format.ts';
 	import { stations, trip } from '#lib/state.svelte.ts';
 	import Heatmap from '#lib/components/Heatmap.svelte';
@@ -97,8 +105,9 @@
 				{/each}
 			</div>
 			<select class="input w-auto py-1.5 text-sm" bind:value={filters.period} aria-label="Période">
-				<option value="12m">12 derniers mois</option>
-				<option value="all">Tout l’historique</option>
+				{#each PERIODS as p (p.value)}
+					<option value={p.value}>{p.label}</option>
+				{/each}
 			</select>
 		</div>
 
@@ -106,6 +115,11 @@
 			<h2 class="font-semibold">Probabilité de trouver {what}, par jour et heure</h2>
 			{#if heat}
 				<p class="mb-3 text-xs text-stone-500">{plural(heat.meta.days_used, 'jour', 'jours')} analysés.</p>
+				{#if heat.meta.days_used < FEW_DAYS}
+					<p class="mb-3 rounded-xl bg-amber-50 p-2.5 text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-100">
+						Peu de données sur cette période : chaque case ne repose que sur un ou deux jours.
+					</p>
+				{/if}
 				<Heatmap data={heat} />
 				<div class="mt-2 flex flex-wrap gap-3 text-[11px] text-stone-500">
 					<span class="flex items-center gap-1"><i class="lvl-good size-3 rounded-sm"></i>≥ 98 %</span>
