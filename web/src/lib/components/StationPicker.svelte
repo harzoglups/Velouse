@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { fetchPlaces, type Place, type Station } from '#lib/api.ts';
 	import { distance, formatDistance, matches, words } from '#lib/text.ts';
 
@@ -28,8 +29,8 @@
 		lat: number;
 		lon: number;
 		place?: Place; // set when the anchor is a searched place (map marker)
-		stations: { s: Station; d: number }[];
-		far: boolean; // none within NEARBY_RADIUS: the next closest are shown instead
+		stationId?: string; // station the suggestions belong to (the anchor, or the one added for a place)
+		candidates: { s: Station; d: number }[]; // every other station, closest first
 	};
 	let around = $state<Around | null>(null);
 	const inputId = $derived(`picker-${tone}`);
@@ -83,16 +84,31 @@
 			.sort((a, b) => a.d - b.d);
 	}
 	// Backup stations around an anchor (the stations of `list` other than the chosen one).
-	function suggest(anchor: { name: string; lat: number; lon: number }, list: { s: Station; d: number }[], place?: Place) {
-		const close = list.filter((x) => x.d <= NEARBY_RADIUS).slice(0, 4);
-		around = close.length
-			? { name: anchor.name, lat: anchor.lat, lon: anchor.lon, place, stations: close, far: false }
-			: { name: anchor.name, lat: anchor.lat, lon: anchor.lon, place, stations: list.slice(0, 2), far: true };
+	function suggest(
+		anchor: { name: string; lat: number; lon: number },
+		list: { s: Station; d: number }[],
+		stationId: string | undefined,
+		place?: Place
+	) {
+		around = { name: anchor.name, lat: anchor.lat, lon: anchor.lon, place, stationId, candidates: list };
 	}
+	// When stations are removed (cross, map click, swap…), suggestions follow the
+	// last remaining station; with none left they disappear.
+	let previousCount = selected.length;
+	$effect(() => {
+		const sel = selected;
+		untrack(() => {
+			if (!sel.length) around = null;
+			else if (sel.length < previousCount || (around?.stationId && !sel.includes(around.stationId)))
+				suggestAround(sel[sel.length - 1]);
+			previousCount = sel.length;
+		});
+	});
+
 	/** Offer the stations around a station chosen elsewhere (e.g. on the map). */
 	export function suggestAround(id: string) {
 		const st = byId.get(id);
-		if (st) suggest(st, nearest(st).filter((x) => x.s.id !== id));
+		if (st) suggest(st, nearest(st).filter((x) => x.s.id !== id), id);
 	}
 	function pick(it: Item) {
 		if (it.type === 'station') {
@@ -103,7 +119,7 @@
 			const list = nearest(it.place);
 			if (list.length) add(list[0].s.id); // the closest station is what the user means
 			onlocate?.(list.length ? [it.place, list[0].s] : [it.place], it.place);
-			suggest(it.place, list.slice(1), it.place);
+			suggest(it.place, list.slice(1), list[0]?.s.id, it.place);
 		}
 		query = '';
 		open = false;
@@ -120,7 +136,15 @@
 		else return;
 		e.preventDefault();
 	}
-	const backups = $derived(around?.stations.filter((x) => !selected.includes(x.s.id)) ?? []);
+	// Suggestions among the stations not selected yet: up to 4 within walking
+	// distance, otherwise the 2 closest flagged as far. Recomputed as the
+	// selection changes, so adding one brings the next.
+	const free = $derived(around?.candidates.filter((x) => !selected.includes(x.s.id)) ?? []);
+	const close = $derived(free.filter((x) => x.d <= NEARBY_RADIUS).slice(0, 4));
+	const far = $derived(close.length === 0);
+	// far only because the nearby stations are already selected
+	const closeTaken = $derived(far && (around?.candidates.some((x) => x.d <= NEARBY_RADIUS) ?? false));
+	const backups = $derived(far ? free.slice(0, 2) : close);
 	const dot = $derived(tone === 'dep' ? 'bg-dep' : 'bg-arr');
 	const ring = $derived(tone === 'dep' ? 'ring-dep' : 'ring-arr');
 	const optionClass = (i: number) =>
@@ -158,6 +182,7 @@
 						onclick={() => {
 							const s = byId.get(id);
 							if (s) onlocate?.([s]);
+							suggestAround(id);
 						}}>{byId.get(id)?.name ?? `Station ${id}`}</button
 					>
 					<button
@@ -174,8 +199,12 @@
 	{#if around && backups.length}
 		<div class="mb-2 rounded-xl bg-stone-50 p-2.5 text-xs dark:bg-stone-800/60">
 			<p class="mb-1.5 text-stone-600 dark:text-stone-300">
-				{#if around.far}
-					Aucune autre station à moins de {NEARBY_RADIUS} m de <strong>{around.name}</strong>. Les plus proches :
+				{#if far}
+					{#if closeTaken}
+						Les stations à moins de {NEARBY_RADIUS} m de <strong>{around.name}</strong> sont déjà choisies. Les suivantes :
+					{:else}
+						Aucune autre station à moins de {NEARBY_RADIUS} m de <strong>{around.name}</strong>. Les plus proches :
+					{/if}
 				{:else}
 					Autres stations près de <strong>{around.name}</strong> (en secours) :
 				{/if}
