@@ -435,6 +435,7 @@ func (s *Server) ride(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, badRequest("unknown stations"))
 		return
 	}
-	w.Header().Set("Cache-Control", "public, max-age=3600")
+	// short: the weekly matrix can replace an estimate at any time
+	w.Header().Set("Cache-Control", "public, max-age=300")
 	writeJSON(w, http.StatusOK, res)
 }

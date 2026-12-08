@@ -226,9 +226,11 @@
 						{#if !trip.ready}
 							Estimée automatiquement dès que départ et arrivée sont choisis.
 						{:else if rideInfo?.source === 'routes'}
-							Estimée d’après l’itinéraire vélo entre les stations (moyenne si plusieurs). Ajustez si besoin.
+							Itinéraire vélo calculé entre vos stations (pistes cyclables, sens uniques), + 1 min pour prendre
+							et rendre le vélo{trip.dep.length + trip.arr.length > 2 ? ' ; moyenne entre les stations choisies' : ''}. Ajustez si besoin.
 						{:else if rideInfo}
-							Estimation à vol d’oiseau (≈ {rideInfo.distance_km?.toLocaleString('fr-FR')} km par les rues). Ajustez si besoin.
+							Estimation approximative : {rideInfo.distance_km?.toLocaleString('fr-FR')} km (distance à vol d’oiseau × 1,3 pour
+							les détours) à 15 km/h. L’itinéraire réel n’est pas disponible pour ces stations. Ajustez si besoin.
 						{/if}
 					{:else}
 						Réglée à la main ·

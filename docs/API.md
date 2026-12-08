@@ -117,7 +117,7 @@ La recherche de stations se fait côté client sur `/api/stations`.
 
 ## `GET /api/ride`
 
-Durée estimée d'un trajet à vélo. Paramètres : `dep`, `arr` (ids, 1 à 10 chacun). Moyenne des durées station → station de toutes les paires (matrice OSRM, `source: "routes"`) + 1 min de prise/dépose ; si une paire manque, estimation à vol d'oiseau × 1,3 à 15 km/h (`source: "estimate"`).
+Durée estimée d'un trajet à vélo. Paramètres : `dep`, `arr` (ids, 1 à 10 chacun). Moyenne des durées station → station de toutes les paires (matrice OSRM, `source: "routes"`) + 1 min de prise/dépose ; si une paire manque, estimation à vol d'oiseau × 1,3 à 15 km/h (`source: "estimate"`). `Cache-Control: public, max-age=300` (la matrice hebdomadaire peut remplacer une estimation à tout moment).
 
 ```json
 { "minutes": 27, "source": "routes" }
