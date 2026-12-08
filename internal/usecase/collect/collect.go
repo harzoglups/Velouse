@@ -37,6 +37,11 @@ type Store interface {
 	Backup(ctx context.Context, dst string) error
 }
 
+// Compactor turns complete days of observations into day series.
+type Compactor interface {
+	Pending(ctx context.Context, now time.Time) (int, error)
+}
+
 // Run is the outcome of one polling attempt.
 type Run struct {
 	At       time.Time
@@ -59,6 +64,7 @@ type Collector struct {
 	Feed    Feed
 	Archive Archive
 	Store   Store
+	Compact Compactor // optional, run nightly before purging observations
 	Log     *slog.Logger
 	Loc     *time.Location // local time zone for day boundaries (Europe/Paris)
 
@@ -212,8 +218,18 @@ func (c *Collector) syncStations(ctx context.Context, at time.Time) error {
 }
 
 func (c *Collector) maintenance(ctx context.Context, at time.Time) {
-	if err := c.Store.Purge(ctx, at.Add(-c.ObservationsKeep), at.Add(-c.RunsKeep)); err != nil {
-		c.Log.Error("purge", "err", err)
+	compacted := true
+	if c.Compact != nil {
+		if _, err := c.Compact.Pending(ctx, at); err != nil {
+			c.Log.Error("compact", "err", err)
+			compacted = false
+		}
+	}
+	// Never purge observations that could not be compacted.
+	if compacted {
+		if err := c.Store.Purge(ctx, at.Add(-c.ObservationsKeep), at.Add(-c.RunsKeep)); err != nil {
+			c.Log.Error("purge", "err", err)
+		}
 	}
 	if c.BackupDir == "" {
 		return

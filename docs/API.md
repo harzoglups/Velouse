@@ -1,110 +1,119 @@
 # API HTTP (v1)
 
-Base : `/api`. Réponses JSON, UTF-8, compressées (gzip). Heures en **heure locale de Paris** (`HH:MM`), dates `YYYY-MM-DD`. Lecture seule, sans authentification.
+Base : `/api`. Réponses JSON UTF-8. Heures en **heure locale de Paris** (`HH:MM`, `24:00` accepté en fin de plage), dates `YYYY-MM-DD`. Lecture seule, sans authentification.
 
-Erreurs : statut HTTP 4xx/5xx + `{"error": "message"}`.
+- Erreurs : `400` pour un paramètre invalide, `500` sinon, corps `{"error": "message"}`.
+- Les statistiques ne portent que sur des **journées complètes passées** (compactées chaque nuit) : réponses en cache mémoire 30 min et `Cache-Control: public, max-age=600`. En-tête `X-Cache: hit|miss`.
+- Le nombre de calculs simultanés est limité au nombre de cœurs ; les autres requêtes attendent.
+- Un **ratio** est un nombre entre 0 et 1 (4 décimales), ou `null` si aucune minute valide n'a été observée.
 
-Cache : les réponses portant uniquement sur des jours passés sont envoyées avec `Cache-Control: public, max-age=3600` et un `ETag`.
-
-## Paramètres communs
+## Paramètres communs (statistiques)
 
 | Paramètre | Défaut | Description |
 |---|---|---|
-| `from`, `to` | 12 derniers mois | Période (incluse) |
-| `days` | `1-5` | Jours de semaine, ISO (1 = lundi) : `1-5`, `6,7`, `1,3,5` |
-| `slot` | `15` | Taille du créneau en minutes : `15`, `30` ou `60` |
-| `min` | `1` | Nombre minimal de vélos (ou de places) |
-| `type` | `any` | `any` ou `electric` (mode vélos uniquement) |
-| `source` | `all` | `all`, `live` (collecte minute uniquement) ou `archive` |
+| `from`, `to` | 12 derniers mois jusqu'à hier | Période (incluse) |
+| `days` | `1-5` (`all` pour la heatmap) | Jours ISO (1 = lundi) : `1-5`, `6-7`, `1,3,5`, `all` |
+| `slot` | `15` | Taille du créneau en minutes : `5`, `15`, `30` ou `60` |
+| `min` | `1` | Nombre minimal de vélos (ou de places en mode `docks`), 1–50 |
+| `type` | `any` | `any` ou `electric` (vélos uniquement ; indéfini sur les données d'archive) |
+| `source` | `all` | `all`, `live` (collecte minute) ou `archive` (historique MaxHalford). Avec `all`, la collecte est préférée à l'archive pour un même jour |
+
+Bloc `meta` commun : `days_used` (jours ayant au moins une minute valide) et `resolution_s` (résolutions des sources utilisées, en secondes : 60 pour la collecte, ~720–960 pour l'archive).
+
+Définitions précises (minute valide, groupe, couverture) : [DATA.md §3](DATA.md#3-définitions-statistiques).
 
 ## `GET /api/stations`
 
-Liste des stations avec leur dernier état connu.
+Stations et dernier état connu (`live` vaut `null` si la station n'est pas installée ou jamais vue).
 
 ```json
 {
-  "updated_at": "2026-12-08T20:23:11+01:00",
+  "updated_at": "2026-12-08T20:55:08Z",
   "stations": [
-    {
-      "id": "158", "name": "URSS - MARAN", "lat": 43.580915, "lon": 1.449198,
+    { "id": "158", "name": "URSS - MARAN", "address": "…", "lat": 43.580915, "lon": 1.449198,
       "capacity": 20, "bonus": false,
       "live": { "mech": 3, "elec": 1, "docks": 15, "disabled": 1,
-                "renting": true, "returning": true, "connected": true }
-    }
+                "renting": true, "returning": true, "connected": true } }
   ]
 }
 ```
 
 ## `GET /api/availability`
 
-Disponibilité par créneau pour un groupe de stations.
+Disponibilité par créneau d'un groupe de stations.
 
-Paramètres : `stations` (ids séparés par des virgules, 1 à 10), `mode` = `bikes` | `docks`, `start`/`end` (plage horaire, défaut `00:00`–`24:00`) + paramètres communs.
+| Paramètre | Description |
+|---|---|
+| `stations` | ids séparés par des virgules (1 à 10) |
+| `mode` | `bikes` (défaut) ou `docks` |
+| `range` | plage horaire, défaut `00:00-24:00` |
 
 ```json
 {
-  "query": { "stations": ["158","159"], "mode": "bikes", "min": 1, "type": "any",
-             "days": "1-5", "from": "2025-12-01", "to": "2026-11-30", "slot": 15 },
-  "days_used": 248,
-  "resolution_s": [60, 900],
+  "query": { "from": "2024-10-01", "to": "2026-11-30", "days": "1-5", "min": 1, "type": "any",
+             "slot": 30, "mode": "bikes", "range": "07:00-09:00" },
+  "stations": ["158", "159"],
+  "meta": { "days_used": 305, "resolution_s": [720, 900, 960] },
   "slots": [
-    { "start": "08:00", "group_ok": 0.959,
-      "stations": { "158": 0.826, "159": 0.859 },
-      "coverage": 0.97 }
+    { "start": "08:30", "group_ok": 0.91, "stations": { "158": 0.735, "159": 0.81 }, "coverage": 0.97 }
   ]
 }
 ```
 
-`group_ok` = part du temps où **au moins une** station du groupe est OK (voir définitions dans [DATA.md](DATA.md#3-définitions-statistiques)).
+`group_ok` : part du temps où **au moins une** station du groupe offre ce qui est demandé.
 
 ## `GET /api/trip`
 
-Risque d'un trajet départ → arrivée.
+Risque d'un trajet : vélo au départ à *t*, place à l'arrivée à *t + ride*.
 
 | Paramètre | Description |
 |---|---|
-| `dep` | ids des stations de départ (1 à 10) |
-| `arr` | ids des stations d'arrivée (1 à 10) |
-| `depart` | plage de départ, ex. `07:00-09:00` |
-| `ride` | durée du trajet en minutes (1–120) |
-| + paramètres communs | `min` s'applique aux vélos au départ ; à l'arrivée, au moins 1 place |
+| `dep`, `arr` | ids des stations de départ / d'arrivée (1 à 10 chacun) |
+| `depart` | plage de départ, défaut `07:00-09:00` |
+| `ride` | durée du trajet en minutes, 0–120, défaut 20 |
+| `min` | vélos requis au départ ; à l'arrivée, 1 place suffit |
 
 ```json
 {
-  "query": { "dep": ["158","159"], "arr": ["387","276"], "depart": "07:00-09:00", "ride": 20 },
-  "days_used": 248,
+  "query": { "…": "…", "range": "07:00-09:00" },
+  "dep": ["158", "159"], "arr": ["387", "276"], "ride": 20,
+  "meta": { "days_used": 305, "resolution_s": [720, 900] },
   "slots": [
-    { "start": "07:00",
-      "bike_ok": 0.998, "dock_ok": 1.0, "trip_ok": 0.998,
-      "dep_stations": { "158": 0.972, "159": 0.984 },
-      "arr_stations": { "387": 0.981, "276": 0.998 } }
+    { "start": "07:00", "bike_ok": 0.998, "dock_ok": 1, "trip_ok": 0.998,
+      "dep_stations": { "158": 0.975, "159": 0.984 },
+      "arr_stations": { "387": 0.98, "276": 0.998 }, "coverage": 0.99 }
   ]
 }
 ```
 
 ## `GET /api/stations/{id}/heatmap`
 
-Disponibilité jour de semaine × créneau pour une station. Paramètres : `mode`, `min`, `type`, `from`, `to`, `slot`.
+Disponibilité jour de semaine × créneau pour une station. Paramètres : `mode`, `min`, `type`, `from`, `to`, `source`, `slot` (`15`, `30`, `60` ; défaut 60). Le filtre `days` est ignoré.
 
 ```json
-{ "station": "387", "mode": "bikes", "slot": 30,
-  "rows": [ { "weekday": 1, "values": [0.98, 0.97, "..."] } ] }
+{ "station": "387", "meta": { "…": "…" },
+  "rows": [ { "weekday": 1, "values": [0.98, 0.97, null, "…"] } ] }
 ```
 
 ## `GET /api/stations/{id}/monthly`
 
-Tendance mensuelle sur une plage horaire. Paramètres : `mode`, `start`, `end`, `days`, `min`, `type`.
+Tendance mensuelle sur une plage horaire. Paramètres : `mode`, `range` (défaut `07:00-09:00`), `days`, `min`, `type`, `source`, `from` (défaut `2023-08-01`), `to`.
 
 ```json
-{ "station": "387", "months": [ { "month": "2026-11", "ok": 0.64, "coverage": 0.93 } ] }
+{ "station": "387", "meta": { "…": "…" },
+  "months": [ { "month": "2026-11", "ok": 0.64, "coverage": 0.93 } ] }
 ```
+
+## `GET /api/collector`
+
+État de la collecte : `last_success`, `runs_24h`, `ok_24h`, `stations`, `observations`, `since`.
 
 ## `GET /healthz`
 
 Hors `/api`. `200` si le dernier relevé réussi date de moins de 5 min, sinon `503`.
 
 ```json
-{ "status": "ok", "last_success": "2026-12-08T20:23:11+01:00", "age_s": 34 }
+{ "status": "ok", "last_success": "2026-12-08T20:55:08Z", "age_s": 34, "version": "e4c97f8" }
 ```
 
 ## Évolution

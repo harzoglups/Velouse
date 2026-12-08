@@ -235,3 +235,23 @@ func (s *Store) CollectorStatus(ctx context.Context, now time.Time) (CollectorSt
 	}
 	return st, nil
 }
+
+// Stations returns every known station.
+func (s *Store) Stations(ctx context.Context) ([]domain.Station, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, name, address, lat, lon, capacity, bonus, overflow FROM stations ORDER BY CAST(id AS INTEGER)`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []domain.Station
+	for rows.Next() {
+		var st domain.Station
+		var id string
+		if err := rows.Scan(&id, &st.Name, &st.Address, &st.Lat, &st.Lon, &st.Capacity, &st.Bonus, &st.Overflow); err != nil {
+			return nil, err
+		}
+		st.ID = domain.StationID(id)
+		out = append(out, st)
+	}
+	return out, rows.Err()
+}

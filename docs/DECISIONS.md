@@ -74,3 +74,16 @@ Format court : contexte → décision → conséquences. Les plus récentes en b
 - `modernc.org/sqlite` : SQLite pur Go (pas de CGO, compatible avec la compilation croisée).
 - `github.com/klauspost/compress/zstd` : zstd en flux pour l'archive brute (la stdlib n'a pas zstd).
 - `golang.org/x/crypto/x509roots/fallback` : certificats racine pour l'image `scratch`.
+
+### D17 — Lecture Parquet en Go (`github.com/parquet-go/parquet-go`)
+**Contexte** : l'archive MaxHalford est en Parquet ; pas de Python ni DuckDB dans l'image `scratch`.
+**Décision** : `parquet-go` (pur Go), lecture par lots en struct ; colonnes optionnelles pour absorber les différences de schéma entre mois.
+
+### D18 — Une journée = 1 440 minutes « heure de la montre »
+**Contexte** : les changements d'heure donnent des journées de 23 h ou 25 h.
+**Décision** : index par heure locale affichée ; l'heure inexistante (été) est inconnue, l'heure doublée (hiver) garde la dernière valeur.
+**Conséquences** : format fixe et simple ; les statistiques « à 8 h » correspondent à ce que vit l'usager.
+
+### D19 — Statistiques calculées à la volée + cache de réponses
+**Contexte** : mesuré 32 ms pour un trajet 4 stations sur 2 ans à froid, < 1 ms en cache.
+**Décision** : pas de pré-agrégats ; cache mémoire des réponses (30 min, 1 000 entrées) et calculs simultanés limités au nombre de cœurs. Pas de cache des séries décodées tant que ce n'est pas nécessaire.

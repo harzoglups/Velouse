@@ -59,12 +59,14 @@ Colonnes utiles : `station_id`, `name`, `latitude`, `longitude`, `capacity`, `nu
 
 ### 2.3 Format `DaySeries` (`station_day.series`)
 
-- Jour **civil heure de Paris** (gère 23 h / 25 h aux changements d'heure : 1 380 ou 1 500 minutes ; la longueur est stockée).
+- Jour **civil heure de Paris**, toujours **1 440 minutes** indexées par l'heure affichée (00:00 → 23:59). Au passage à l'heure d'été, l'heure qui n'existe pas reste `unknown` ; au retour à l'heure d'hiver, l'heure répétée garde la dernière valeur. Les statistiques étant calculées à l'heure de la montre, c'est le comportement voulu.
+- Stockage colonne par colonne (les 1 440 `mech`, puis `elec`…) puis zstd : ~250 octets par station-jour en moyenne pour l'archive importée.
 - Pour chaque minute, 5 octets : `mech`, `elec`, `docks`, `disabled`, `flags`.
 - `flags` : bit0 `installed`, bit1 `renting`, bit2 `returning`, bit3 `connected`, bit7 `unknown` (pas de donnée).
 - Valeurs > 254 plafonnées à 254 ; `255` réservé.
-- Construction depuis les observations : valeur en vigueur à chaque minute (dernière observation ≤ minute), **forward-fill limité à 30 min** sans relevé réussi, au-delà `unknown`.
-- Source archive : `mech` = total vélos, `elec` = 0 et le drapeau « type inconnu » est déduit de `source = archive` ; `disabled` inconnu.
+- Construction (`domain.BuildDay`) : la valeur d'une minute est le dernier état observé avant la fin de cette minute (un état vu à 08:00:30 vaut pour 08:00) ; une minute n'est connue que si un relevé réussi a eu lieu dans les **30 min** précédentes (`collector_runs` pour la collecte, instants des instantanés pour l'archive), sinon `unknown`.
+- Compaction : chaque nuit (maintenance du collecteur, après 3 h), les journées complètes non encore compactées sont construites depuis `observations` ; la purge des observations n'a lieu que si la compaction a réussi. `velouse compact` force l'opération, `velouse rebuild` reconstruit tout depuis `data/raw/`.
+- Source archive : `mech` = total vélos, `elec` = 0, `disabled` = 0 ; le filtre « électrique » est indéfini sur ces jours. Statut `OPEN` → location et retour possibles, sinon station considérée fermée. Les fichiers étant mensuels en UTC, les 3 dernières heures d'un mois servent à construire le premier jour local du suivant ; si un mois manque, la journée à cheval est abandonnée (1–2 h perdues par trou, accepté).
 
 ## 3. Définitions statistiques
 
@@ -75,7 +77,7 @@ Ces définitions sont la référence pour le code et pour les textes du site.
 - **Minute valide** : minute non `unknown` et station `installed`.
 - **Station OK (mode vélos)** : `renting` et vélos disponibles du type demandé ≥ *N* (*N* = 1 par défaut ; « tout type » = `mech + elec`).
 - **Station OK (mode places)** : `returning` et `docks` ≥ *N*.
-- **Groupe OK** : au moins une des stations sélectionnées est OK à la même minute.
+- **Groupe** : une minute est valide si au moins une station du groupe est valide ; elle est OK si au moins une station valide est OK.
 - **Disponibilité d'un créneau** = (nombre de minutes valides OK) / (nombre de minutes valides), sur tous les jours retenus. Exprimée en %.
 - **Risque** = 100 % − disponibilité.
 - **Trajet** : pour un départ à la minute *t*, OK si le groupe de départ est OK (vélos) à *t* **et** le groupe d'arrivée est OK (places) à *t + durée*. Agrégé par créneau de départ.
@@ -88,9 +90,9 @@ Ces définitions sont la référence pour le code et pour les textes du site.
 |---|---|
 | Relevés | 1 440/jour × 466 stations |
 | `observations` (changements) | ~100 000–150 000 lignes/jour |
-| `station_day` | 466 × 365 ≈ 170 000 lignes/an, ~300 Mo/an |
+| `station_day` | 466 × 365 ≈ 170 000 lignes/an ; mesuré ~50 Mo pour 15 mois d'archive (≈ 250 o/ligne) |
 | Archive brute zstd | ~250 Mo/an mesuré (≈ 0,5 Ko par relevé grâce à la fenêtre zstd de 8 Mo) |
-| Historique MaxHalford importé | ~3 ans, quelques centaines de Mo |
+| Historique MaxHalford importé | ~2 ans retenus après filtre qualité, < 100 Mo, ~2,5 s et 520 Mo de RAM par mois à l'import |
 
 ## 5. Respect des sources
 

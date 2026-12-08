@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/harzoglups/velouse/internal/adapter/sqlite"
+	"github.com/harzoglups/velouse/internal/usecase/stats"
 )
 
 //go:embed static
@@ -23,11 +24,16 @@ type StatusReader interface {
 
 // Server holds the HTTP dependencies.
 type Server struct {
-	Status  StatusReader
-	MaxAge  time.Duration // max age of the last successful collection for /healthz (default 5 min)
-	Now     func() time.Time
-	Log     *slog.Logger
-	Version string
+	Status       StatusReader
+	StationsRepo StationReader
+	Stats        *stats.Service
+	Loc          *time.Location // local time zone (default UTC)
+	MaxAge       time.Duration  // max age of the last successful collection for /healthz (default 5 min)
+	Now          func() time.Time
+	Log          *slog.Logger
+	Version      string
+
+	cache *responseCache
 }
 
 // Handler returns the HTTP routes.
@@ -41,11 +47,22 @@ func (s *Server) Handler() http.Handler {
 	if s.Log == nil {
 		s.Log = slog.Default()
 	}
+	if s.Loc == nil {
+		s.Loc = time.UTC
+	}
+	s.cache = newResponseCache()
 	site, _ := fs.Sub(static, "static")
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.healthz)
 	mux.HandleFunc("GET /api/collector", s.collector)
+	if s.Stats != nil && s.StationsRepo != nil {
+		mux.HandleFunc("GET /api/stations", s.stations)
+		mux.HandleFunc("GET /api/stations/{id}/heatmap", s.heatmap)
+		mux.HandleFunc("GET /api/stations/{id}/monthly", s.monthly)
+		mux.HandleFunc("GET /api/availability", s.availability)
+		mux.HandleFunc("GET /api/trip", s.trip)
+	}
 	mux.Handle("GET /", http.FileServerFS(site))
 	return securityHeaders(mux)
 }

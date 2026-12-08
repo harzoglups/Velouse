@@ -69,7 +69,7 @@ Le shell de connexion du serveur peut ne pas être bash : les commandes distante
 - **Nocturne (sur le serveur)** : `VACUUM INTO data/backups/velouse-YYYYMMDD.db` (7 conservées).
 - **Hors serveur** : `scripts/pull-backup.sh` tire `data/raw/` (jamais supprimé localement) et `data/backups/` (miroir des 7 dernières) vers `LOCAL_BACKUP_DIR` (défaut `~/Backups/velouse`), via les réglages de `deploy.local.conf`. Sur macOS, `scripts/install-backup-agent.sh` l'installe comme agent launchd (à l'ouverture de session puis toutes les 6 h ; journal `~/Library/Logs/velouse-backup.log` ; `--uninstall` pour le retirer).
 - **Restauration de la base** : arrêter `collect`, remplacer `data/velouse.db` par une sauvegarde, relancer `collect`.
-- **Reconstruction complète** *(phase 2)* : `docker-compose run --rm collect rebuild --data /data` régénère la base depuis `data/raw/`.
+- **Reconstruction complète** : `docker-compose run --rm collect rebuild --data /data` régénère les séries et les stations depuis `data/raw/`.
 
 ## Supervision
 
@@ -80,4 +80,18 @@ Le shell de connexion du serveur peut ne pas être bash : les commandes distante
 
 ```bash
 ssh <user>@<host> "bash -c 'cd <VPS_PATH> && docker-compose -f - config'" < docker-compose.yml
+```
+
+## Commandes ponctuelles sur le serveur
+
+Elles tournent dans un conteneur temporaire de la même image, à côté du collecteur (SQLite sérialise les écritures) :
+
+```bash
+cd <VPS_PATH>
+# Import de l'historique MaxHalford (télécharge un mois à la fois dans data/tmp, puis le supprime)
+docker-compose run --rm collect import-maxhalford --data /data --from 2023-08 --to <YYYY-MM>
+# Compaction immédiate des journées complètes (sinon faite chaque nuit)
+docker-compose run --rm collect compact --data /data
+# Reconstruction des séries depuis l'archive brute
+docker-compose run --rm collect rebuild --data /data
 ```

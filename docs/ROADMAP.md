@@ -42,14 +42,15 @@ Enjeux, pour rester proportionné :
 - [ ] Tester une restauration : `rebuild` de la base depuis la copie de `data/raw/` (phase 2).
 
 ## Phase 2 — Données et statistiques
-- [ ] Format `DaySeries` + encodage/décodage (tests)
-- [ ] Compaction nocturne `observations` → `station_day`
-- [ ] `rebuild` depuis l'archive brute
-- [ ] `import-maxhalford` (filtre qualité, normalisation des identifiants)
-- [ ] Use case stats : disponibilité, trajet, heatmap, mensuel
-- [ ] Tests de non-régression sur les chiffres de l'exploration
-- [ ] API v1 + cache + ETag
-- [ ] Performance : `/api/trip` < 100 ms à froid sur 2 ans
+- [x] Format `DaySeries` + encodage/décodage (tests)
+- [x] Compaction nocturne `observations` → `station_day`
+- [x] `rebuild` depuis l'archive brute
+- [x] `import-maxhalford` (filtre qualité, normalisation des identifiants)
+- [ ] Lancer l'import sur le serveur (août 2023 → dernier mois complet)
+- [x] Use case stats : disponibilité, trajet, heatmap, mensuel
+- [x] Vérification sur les chiffres de l'exploration (écarts de 1 à 5 points, dus à la pondération par minute)
+- [x] API v1 + cache (ETag non nécessaire : `Cache-Control` suffit)
+- [x] Performance : `/api/trip` < 100 ms à froid sur 2 ans (mesuré 32 ms)
 
 ## Phase 3 — Site
 - [ ] SvelteKit + Tailwind + shadcn-svelte, embarqué dans le binaire

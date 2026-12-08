@@ -22,10 +22,12 @@ Un **seul binaire Go** (`velouse`) avec des sous-commandes, déployé dans **deu
 
 | Sous-commande | Rôle | Conteneur |
 |---|---|---|
-| `collect` | Interroge le GBFS chaque minute, archive le brut, enregistre les changements, compacte chaque nuit | `collect` (seul écrivain de la base) |
+| `collect` | Interroge le GBFS chaque minute, archive le brut, enregistre les changements, compacte chaque nuit | `collect` (écrivain principal ; les commandes ponctuelles écrivent par courtes transactions) |
 | `serve` | API HTTP, site statique, tuiles de carte | `serve` (lecture seule) |
 | `import-maxhalford` | Importe l'historique Parquet en `station_day` | ponctuel |
-| `rebuild` | Reconstruit la base depuis `data/raw/` | ponctuel |
+| `compact` | Compacte immédiatement les journées complètes (normalement fait chaque nuit par `collect`) | ponctuel |
+| `rebuild` | Reconstruit les séries « live » et les stations depuis `data/raw/` | ponctuel |
+| `backup` | Copie cohérente de la base (`VACUUM INTO`) | ponctuel |
 
 Séparer `collect` et `serve` garantit qu'un redéploiement ou un plantage de l'API n'interrompt jamais la collecte.
 
@@ -34,12 +36,13 @@ Séparer `collect` et `serve` garantit qu'un redéploiement ou un plantage de l'
 ```
 cmd/velouse/             # main : parse les sous-commandes, câble les dépendances (composition root)
 internal/
-  domain/                # PUR : Station, Snapshot, DaySeries, AvailabilityQuery, TripQuery, résultats
+  domain/                # PUR : Station, Status, Snapshot, Minute, DaySeries, BuildDay
   usecase/
     collect/             # poll → archive brute → diff avec le dernier état → persistance
     compact/             # observations d'une journée → DaySeries par station
     stats/               # calculs de disponibilité et de trajet (fonctions pures)
     importer/            # normalisation d'une source historique → DaySeries
+    rebuild/             # rejoue l'archive brute → DaySeries (base reconstructible)
   adapter/
     gbfs/                # client HTTP GBFS v3 (timeouts, retries)
     sqlite/              # dépôts (repositories) + migrations SQL embarquées

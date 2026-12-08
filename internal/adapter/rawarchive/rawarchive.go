@@ -16,6 +16,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -161,4 +163,45 @@ func Read(path string, fn func(Record) error) error {
 			return fmt.Errorf("%s: %w", path, err)
 		}
 	}
+}
+
+// Days lists the local days present in dir (YYYY-MM-DD), sorted.
+func Days(dir string) ([]string, error) {
+	files, err := filepath.Glob(filepath.Join(dir, "*", "*", "*.jsonl.zst"))
+	if err != nil {
+		return nil, err
+	}
+	days := make([]string, 0, len(files))
+	for _, f := range files {
+		rel, err := filepath.Rel(dir, f)
+		if err != nil {
+			return nil, err
+		}
+		d := strings.TrimSuffix(filepath.ToSlash(rel), ".jsonl.zst") // YYYY/MM/DD
+		days = append(days, strings.ReplaceAll(d, "/", "-"))
+	}
+	sort.Strings(days)
+	return days, nil
+}
+
+// DayPath returns the file of a local day (YYYY-MM-DD).
+func DayPath(dir, day string) string {
+	return filepath.Join(dir, strings.ReplaceAll(day, "-", string(filepath.Separator))+".jsonl.zst")
+}
+
+// Reader reads an archive directory day by day.
+type Reader struct{ Dir string }
+
+// Days lists the archived local days.
+func (r Reader) Days() ([]string, error) { return Days(r.Dir) }
+
+// Read calls fn for every record of a local day.
+func (r Reader) Read(day string, fn func(kind string, at time.Time, payload []byte) error) error {
+	return Read(DayPath(r.Dir, day), func(rec Record) error {
+		p := []byte(rec.Payload)
+		if p == nil {
+			p = []byte(rec.Text)
+		}
+		return fn(rec.Kind, rec.FetchedAt, p)
+	})
 }

@@ -3,6 +3,9 @@
 //	velouse collect      poll the GBFS feed every minute (single DB writer)
 //	velouse serve        HTTP API + site (read-only DB)
 //	velouse backup       write a consistent copy of the database
+//	velouse compact      build day series of complete days now (normally nightly)
+//	velouse import-maxhalford  import the historical archive (Parquet)
+//	velouse rebuild      regenerate live day series from the raw archive
 //	velouse healthcheck  exit 0 if the local /healthz is OK (for Docker)
 //	velouse version
 package main
@@ -24,10 +27,15 @@ import (
 	_ "golang.org/x/crypto/x509roots/fallback" // the runtime image has no CA bundle
 
 	"github.com/harzoglups/velouse/internal/adapter/gbfs"
+	"github.com/harzoglups/velouse/internal/adapter/maxhalford"
 	"github.com/harzoglups/velouse/internal/adapter/rawarchive"
 	"github.com/harzoglups/velouse/internal/adapter/sqlite"
 	"github.com/harzoglups/velouse/internal/httpapi"
 	"github.com/harzoglups/velouse/internal/usecase/collect"
+	"github.com/harzoglups/velouse/internal/usecase/compact"
+	"github.com/harzoglups/velouse/internal/usecase/importer"
+	"github.com/harzoglups/velouse/internal/usecase/rebuild"
+	"github.com/harzoglups/velouse/internal/usecase/stats"
 )
 
 // version is set at build time with -ldflags "-X main.version=...".
@@ -52,6 +60,12 @@ func main() {
 		err = runServe(args, log)
 	case "backup":
 		err = runBackup(args)
+	case "compact":
+		err = runCompact(args, log)
+	case "import-maxhalford":
+		err = runImport(args, log)
+	case "rebuild":
+		err = runRebuild(args, log)
 	case "healthcheck":
 		err = runHealthcheck(args)
 	case "version":
@@ -67,7 +81,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: velouse <collect|serve|backup|healthcheck|version> [flags]")
+	fmt.Fprintln(os.Stderr, "usage: velouse <collect|serve|backup|compact|import-maxhalford|rebuild|healthcheck|version> [flags]")
 }
 
 func dbPath(dataDir string) string { return filepath.Join(dataDir, "velouse.db") }
@@ -102,6 +116,7 @@ func runCollect(args []string, log *slog.Logger) error {
 		Feed:      gbfs.New(*feed, "velouse/"+version+" (+https://github.com/harzoglups/velouse)"),
 		Archive:   archive,
 		Store:     store,
+		Compact:   &compact.Compactor{Store: store, Loc: loc, Log: log},
 		Log:       log,
 		Loc:       loc,
 		Interval:  *interval,
@@ -118,6 +133,11 @@ func runServe(args []string, log *slog.Logger) error {
 	addr := fs.String("addr", ":8080", "listen address")
 	fs.Parse(args)
 
+	loc, err := time.LoadLocation(timezone)
+	if err != nil {
+		return err
+	}
+
 	store, err := openReadOnly(dbPath(*data))
 	if err != nil {
 		return err
@@ -125,8 +145,15 @@ func runServe(args []string, log *slog.Logger) error {
 	defer store.Close()
 
 	srv := &http.Server{
-		Addr:              *addr,
-		Handler:           (&httpapi.Server{Status: store, Log: log, Version: version}).Handler(),
+		Addr: *addr,
+		Handler: (&httpapi.Server{
+			Status:       store,
+			StationsRepo: store,
+			Stats:        &stats.Service{Series: store},
+			Loc:          loc,
+			Log:          log,
+			Version:      version,
+		}).Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -190,4 +217,90 @@ func runHealthcheck(args []string) error {
 		return fmt.Errorf("health: HTTP %d", resp.StatusCode)
 	}
 	return nil
+}
+
+// openWriter opens the database for a one-off command. The collector may be
+// running: SQLite serialises writers (busy timeout), transactions are short.
+func openWriter(data string) (*sqlite.Store, *time.Location, error) {
+	loc, err := time.LoadLocation(timezone)
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := os.MkdirAll(data, 0o755); err != nil {
+		return nil, nil, err
+	}
+	store, err := sqlite.Open(dbPath(data), false)
+	return store, loc, err
+}
+
+func runCompact(args []string, log *slog.Logger) error {
+	fs := flag.NewFlagSet("compact", flag.ExitOnError)
+	data := fs.String("data", "./data", "data directory")
+	fs.Parse(args)
+	store, loc, err := openWriter(*data)
+	if err != nil {
+		return err
+	}
+	defer store.Close()
+	n, err := (&compact.Compactor{Store: store, Loc: loc, Log: log}).Pending(context.Background(), time.Now())
+	log.Info("compaction done", "days", n)
+	return err
+}
+
+func runImport(args []string, log *slog.Logger) error {
+	fs := flag.NewFlagSet("import-maxhalford", flag.ExitOnError)
+	data := fs.String("data", "./data", "data directory")
+	from := fs.String("from", "2023-08", "first month (YYYY-MM)")
+	to := fs.String("to", time.Now().AddDate(0, -1, 0).Format("2006-01"), "last month (YYYY-MM)")
+	base := fs.String("base", maxhalford.DefaultBaseURL, "base URL or local directory (<base>/<YYYY>/<Mon>.parquet)")
+	maxGap := fs.Duration("max-median-gap", 20*time.Minute, "skip months sampled more sparsely")
+	fs.Parse(args)
+
+	first, err1 := time.Parse("2006-01", *from)
+	last, err2 := time.Parse("2006-01", *to)
+	if err1 != nil || err2 != nil || last.Before(first) {
+		return errors.New("invalid -from/-to (YYYY-MM)")
+	}
+	store, loc, err := openWriter(*data)
+	if err != nil {
+		return err
+	}
+	defer store.Close()
+	ctx, stop := signalContext()
+	defer stop()
+	im := &importer.Importer{
+		Source: &maxhalford.Source{
+			BaseURL:   *base,
+			TempDir:   filepath.Join(*data, "tmp"),
+			UserAgent: "velouse/" + version + " (+https://github.com/harzoglups/velouse)",
+		},
+		Store:        store,
+		Loc:          loc,
+		Log:          log,
+		MaxMedianGap: *maxGap,
+	}
+	return im.Run(ctx, first, last)
+}
+
+func runRebuild(args []string, log *slog.Logger) error {
+	fs := flag.NewFlagSet("rebuild", flag.ExitOnError)
+	data := fs.String("data", "./data", "data directory")
+	fs.Parse(args)
+	store, loc, err := openWriter(*data)
+	if err != nil {
+		return err
+	}
+	defer store.Close()
+	ctx, stop := signalContext()
+	defer stop()
+	r := &rebuild.Rebuilder{
+		Archive: rawarchive.Reader{Dir: filepath.Join(*data, "raw")},
+		Parser:  gbfs.New(gbfs.DefaultBaseURL, ""),
+		Store:   store,
+		Loc:     loc,
+		Log:     log,
+	}
+	n, err := r.Run(ctx, time.Now())
+	log.Info("rebuild done", "days", n)
+	return err
 }
