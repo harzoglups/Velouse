@@ -64,3 +64,13 @@ Format court : contexte → décision → conséquences. Les plus récentes en b
 
 ### D14 — Licences
 **Décision** : code sous MIT ; données dérivées sous ODbL (exigence du jeu de données Toulouse Métropole) ; attribution JCDecaux/VélôToulouse, Toulouse Métropole et MaxHalford sur le site et dans le README.
+
+### D15 — Binaire compilé en local, image Docker `scratch`
+**Contexte** : le serveur a Docker 19.03 et docker-compose 1.17 ; les images de build récentes (Alpine ≥ 3.14, Debian récentes) y échouent (appels système non autorisés par l'ancien profil seccomp), et compiler Node + Go sur le serveur coûte du CPU et du disque.
+**Décision** : `deploy.sh` cross-compile un binaire statique `linux/amd64` (`CGO_ENABLED=0`) ; l'image est `FROM scratch` + ce binaire. Fuseau horaire (`time/tzdata`) et certificats racine (`golang.org/x/crypto/x509roots/fallback`) sont embarqués dans le binaire.
+**Conséquences** : image de ~10 Mo, aucune image de base à télécharger, déploiement en secondes ; Go doit être installé sur le poste qui déploie.
+
+### D16 — Dépendances Go
+- `modernc.org/sqlite` : SQLite pur Go (pas de CGO, compatible avec la compilation croisée).
+- `github.com/klauspost/compress/zstd` : zstd en flux pour l'archive brute (la stdlib n'a pas zstd).
+- `golang.org/x/crypto/x509roots/fallback` : certificats racine pour l'image `scratch`.

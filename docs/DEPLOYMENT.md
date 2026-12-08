@@ -4,7 +4,7 @@ Ce document est **générique** : il ne contient aucune information sur le serve
 
 ## Prérequis sur le serveur
 
-- Docker et docker-compose (compatible avec docker-compose **1.17** : format de fichier `3`, pas de valeur par défaut vide `${VAR:-}`).
+- Docker (testé avec 19.03) et docker-compose (compatible avec docker-compose **1.17** : format de fichier `3`, pas de valeur par défaut vide `${VAR:-}`).
 - Un reverse proxy de type [nginx-proxy](https://github.com/nginx-proxy/nginx-proxy) + compagnon Let's Encrypt, configuré par variables d'environnement des conteneurs (`VIRTUAL_HOST`, `VIRTUAL_PORT`, `LETSENCRYPT_HOST`, `LETSENCRYPT_EMAIL`) et un réseau Docker externe `nginx-proxy`.
 - Un enregistrement DNS du sous-domaine vers le serveur.
 - Un répertoire de service dédié (`VPS_PATH`) contenant un `.env`.
@@ -13,7 +13,7 @@ Ce document est **générique** : il ne contient aucune information sur le serve
 
 | Fichier | Versionné | Rôle |
 |---|---|---|
-| `Dockerfile` | oui | Build multi-étapes : front (Node) → binaire Go → image finale minimale |
+| `Dockerfile` | oui | Image `scratch` contenant le binaire compilé localement par `deploy.sh` |
 | `docker-compose.yml` | oui | Services `collect` et `serve`, volume `./data` ; uniquement des variables |
 | `deploy.sh` | oui | Script de déploiement générique |
 | `deploy.local.conf.example` | oui | Modèle avec valeurs factices |
@@ -24,6 +24,7 @@ Ce document est **générique** : il ne contient aucune information sur le serve
 
 ```bash
 APP_HOST=velouse.example.org        # sous-domaine public
+APP_USER=1000:1000                  # uid:gid propriétaire de ./data (défaut 1000:1000)
 LETSENCRYPT_EMAIL=admin@example.org # contact Let's Encrypt
 TZ=Europe/Paris
 ```
@@ -33,7 +34,7 @@ TZ=Europe/Paris
 ```bash
 VPS_USER=user
 VPS_HOST=server.example.org
-VPS_PATH=~/services/velouse
+VPS_PATH=services/velouse   # relative to the remote home directory
 ```
 
 ## Services
@@ -48,14 +49,18 @@ Les deux montent `./data` (`velouse.db`, `raw/`, `backups/`, `tiles/`). Le conte
 ## Procédure `./deploy.sh`
 
 1. Vérifie la connexion SSH et la présence de `<VPS_PATH>/.env`.
-2. Sauvegarde : copie locale de la dernière sauvegarde de la base (dans `backups/`, non versionné, 10 conservées).
-3. `rsync` du code (exclut `data/`, `.env*`, `*.local*`, `.git`, `node_modules`, artefacts).
-4. Sur le serveur : `docker-compose build`, puis
-   - `docker-compose up -d serve` (toujours) ;
-   - `docker-compose up -d collect` **seulement** si l'image a changé ou si `--with-collector` est passé (le collecteur n'est pas redémarré inutilement).
-5. Vérifie `https://$APP_HOST/healthz`.
+2. `go vet` + `go test`.
+3. Compile `dist/velouse` (linux/amd64, statique, version = `git describe`).
+4. Sauvegarde : `velouse backup` dans le conteneur `collect`, copie locale dans `backups/` (non versionné, 10 conservées).
+5. `rsync` de **4 fichiers seulement** : `Dockerfile`, `.dockerignore`, `docker-compose.yml`, `dist/velouse` (jamais `data/`).
+6. Sur le serveur : `docker-compose build serve`, puis
+   - `docker-compose up -d --no-deps serve` (toujours) ;
+   - `docker-compose up -d --no-deps collect` **seulement** si le collecteur ne tourne pas ou si `--with-collector` est passé : il n'est jamais redémarré inutilement et garde son ancienne image tant qu'on ne le demande pas.
+7. Vérifie `https://$APP_HOST/healthz` (jusqu'à 2 min).
 
-Options : `--skip-backup`, `--with-collector`, `--dry-run`, `--help`.
+Options : `--with-collector`, `--skip-backup`, `--skip-tests`, `--dry-run`, `--help`.
+
+Prérequis sur le poste qui déploie : Go, rsync, accès SSH par clé.
 
 Le shell de connexion du serveur peut ne pas être bash : les commandes distantes sont lancées via `ssh … "bash -c '…'"`.
 
@@ -64,7 +69,7 @@ Le shell de connexion du serveur peut ne pas être bash : les commandes distante
 - **Nocturne (sur le serveur)** : `VACUUM INTO data/backups/velouse-YYYYMMDD.db` (7 conservées).
 - **Hors serveur** : copier régulièrement `data/raw/` (archive brute, source de vérité) et la dernière sauvegarde, ex. `rsync` vers une machine personnelle ou un stockage objet.
 - **Restauration de la base** : arrêter `collect`, remplacer `data/velouse.db` par une sauvegarde, relancer `collect`.
-- **Reconstruction complète** : `docker-compose run --rm collect velouse rebuild` régénère la base depuis `data/raw/`.
+- **Reconstruction complète** *(phase 2)* : `docker-compose run --rm collect rebuild --data /data` régénère la base depuis `data/raw/`.
 
 ## Supervision
 

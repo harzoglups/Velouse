@@ -1,0 +1,55 @@
+# Compatible with docker-compose 1.17 (file format 3, no empty ${VAR:-} defaults).
+# All deployment-specific values come from the .env file next to this file on
+# the server (see .env.example). Nothing private belongs here.
+version: '3'
+
+services:
+  # Single writer of the database. Must run continuously.
+  collect:
+    image: velouse:latest
+    container_name: velouse-collect
+    command: ["collect", "--data", "/data"]
+    restart: unless-stopped
+    user: "${APP_USER:-1000:1000}"
+    volumes:
+      - ./data:/data
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # API + site, read-only access to the database.
+  serve:
+    build: .
+    image: velouse:latest
+    container_name: velouse-serve
+    command: ["serve", "--data", "/data", "--addr", ":8080"]
+    restart: unless-stopped
+    user: "${APP_USER:-1000:1000}"
+    expose:
+      - "8080"
+    environment:
+      - VIRTUAL_HOST=${APP_HOST}
+      - VIRTUAL_PORT=8080
+      - LETSENCRYPT_HOST=${APP_HOST}
+      - LETSENCRYPT_EMAIL=${LETSENCRYPT_EMAIL}
+    volumes:
+      - ./data:/data
+    healthcheck:
+      test: ["CMD", "/velouse", "healthcheck"]
+      interval: 1m
+      timeout: 10s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - nginx-proxy
+      - default
+
+networks:
+  nginx-proxy:
+    external: true

@@ -1,0 +1,58 @@
+{
+ "last_updated": "2026-12-08T20:48:51.113Z",
+ "ttl": 300,
+ "version": "3.0",
+ "data": {
+  "stations": [
+   {
+    "station_id": "1",
+    "name": [
+     {
+      "text": "POIDS DE L'HUILE",
+      "language": "fr"
+     },
+     {
+      "text": "POIDS DE L'HUILE",
+      "language": "en"
+     },
+     {
+      "text": "POIDS DE L'HUILE",
+      "language": "es"
+     }
+    ],
+    "lat": 43.60419,
+    "lon": 1.445475,
+    "address": "12 RUE DU POIDS DE L'HUILE",
+    "capacity": 19,
+    "_is_bonus": false,
+    "_has_overflow": false
+   },
+   {
+    "station_id": "2",
+    "name": [
+     {
+      "text": "00002 - LAFAYETTE",
+      "language": "fr"
+     },
+     {
+      "text": "00002 - LAFAYETTE",
+      "language": "en"
+     },
+     {
+      "text": "00002 - LAFAYETTE",
+      "language": "es"
+     }
+    ],
+    "lat": 43.604885,
+    "lon": 1.445306,
+    "address": "21 RUE LAFAYETTE",
+    "rental_methods": [
+     "creditcard"
+    ],
+    "capacity": 24,
+    "_is_bonus": false,
+    "_has_overflow": false
+   }
+  ]
+ }
+}

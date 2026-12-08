@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Velouse</title>
+<meta name="description" content="Statistiques de disponibilité des stations VélôToulouse.">
+<style>
+  :root { --bg:#f7f7f5; --fg:#1c1c1a; --muted:#6b6b66; --card:#fff; --accent:#c8102e; --ok:#1a7f37; --line:#e4e4df; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#141413; --fg:#ececea; --muted:#9a9a94; --card:#1f1f1d; --accent:#ff5a6e; --ok:#3fb950; --line:#2e2e2b; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width:640px; margin:0 auto; padding:48px 16px; }
+  h1 { font-size:2rem; margin:0 0 4px; letter-spacing:-0.02em; }
+  h1 span { color:var(--accent); }
+  .lead { color:var(--muted); margin:0 0 32px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; margin-bottom:16px; }
+  .status { display:flex; align-items:center; gap:10px; font-weight:600; }
+  .dot { width:10px; height:10px; border-radius:50%; background:var(--muted); }
+  .dot.ok { background:var(--ok); box-shadow:0 0 0 4px color-mix(in srgb, var(--ok) 20%, transparent); }
+  .dot.ko { background:var(--accent); }
+  dl { display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:16px; margin:16px 0 0; }
+  dt { color:var(--muted); font-size:.85rem; }
+  dd { margin:0; font-size:1.4rem; font-weight:600; font-variant-numeric:tabular-nums; }
+  p { margin:0 0 12px; }
+  a { color:var(--accent); }
+  footer { color:var(--muted); font-size:.85rem; margin-top:32px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Vel<span>ouse</span></h1>
+  <p class="lead">Quelles sont mes chances de trouver un vélo — ou une place — à ma station VélôToulouse&nbsp;?</p>
+
+  <section class="card" aria-live="polite">
+    <div class="status"><span id="dot" class="dot"></span><span id="state">Chargement…</span></div>
+    <dl>
+      <div><dt>Stations suivies</dt><dd id="stations">–</dd></div>
+      <div><dt>Relevés (24 h)</dt><dd id="runs">–</dd></div>
+      <div><dt>Collecte depuis</dt><dd id="since">–</dd></div>
+    </dl>
+  </section>
+
+  <section class="card">
+    <p><strong>Le site est en construction.</strong> La collecte de l'état des stations tourne chaque minute pour constituer l'historique.</p>
+    <p>Bientôt&nbsp;: choix de vos stations de départ et d'arrivée, probabilité de trouver un vélo ou une place par tranche horaire, jour et mois.</p>
+  </section>
+
+  <footer>
+    Données&nbsp;: flux GBFS VélôToulouse (JCDecaux, Licence Ouverte), Toulouse Métropole (ODbL),
+    historique <a href="https://github.com/MaxHalford/bike-sharing-history">bike-sharing-history</a>.
+    Projet open-source&nbsp;: <a href="https://github.com/harzoglups/velouse">github.com/harzoglups/velouse</a>.
+    Non affilié à Tisséo, Toulouse Métropole ou JCDecaux.
+  </footer>
+</main>
+<script>
+  const fmt = new Intl.NumberFormat("fr-FR");
+  async function refresh() {
+    try {
+      const [h, c] = await Promise.all([
+        fetch("/healthz").then(r => r.json()),
+        fetch("/api/collector").then(r => r.json()),
+      ]);
+      const ok = h.status === "ok";
+      document.getElementById("dot").className = "dot " + (ok ? "ok" : "ko");
+      document.getElementById("state").textContent = ok
+        ? `Collecte active — dernier relevé il y a ${h.age_s} s`
+        : `Collecte interrompue (${h.status})`;
+      document.getElementById("stations").textContent = fmt.format(c.stations);
+      document.getElementById("runs").textContent = `${fmt.format(c.ok_24h)} / 1 440`;
+      document.getElementById("since").textContent = c.since && !c.since.startsWith("0001")
+        ? new Date(c.since).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" })
+        : "–";
+    } catch {
+      document.getElementById("state").textContent = "Service indisponible";
+      document.getElementById("dot").className = "dot ko";
+    }
+  }
+  refresh();
+  setInterval(refresh, 30000);
+</script>
+</body>
+</html>

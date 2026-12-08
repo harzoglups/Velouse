@@ -45,9 +45,9 @@ internal/
     sqlite/              # dépôts (repositories) + migrations SQL embarquées
     rawarchive/          # écriture/lecture JSONL zstd par jour
     maxhalford/          # lecture Parquet, normalisation des colonnes et identifiants
-  http/                  # handlers, DTO JSON, cache, healthz, fichiers statiques
+  httpapi/               # handlers, DTO JSON, cache, healthz, fichiers statiques
 web/                     # SvelteKit (SPA statique, embarquée dans le binaire au build)
-Dockerfile               # build multi-étapes : web → go → image finale minimale
+Dockerfile               # image `scratch` + binaire cross-compilé par deploy.sh
 docker-compose.yml       # services collect + serve (aucune valeur privée)
 deploy.sh                # déploiement (lit deploy.local.conf, non versionné)
 ```
@@ -55,7 +55,7 @@ deploy.sh                # déploiement (lit deploy.local.conf, non versionné)
 Règles de dépendance :
 - `domain` n'importe rien du projet ni de bibliothèque externe.
 - `usecase` dépend de `domain` et déclare ses **ports** (interfaces) : `StationSource`, `ObservationStore`, `RawArchive`, `SeriesStore`, `Clock`.
-- `adapter` et `http` implémentent / consomment ces ports ; seul `cmd/velouse` connaît toutes les implémentations.
+- `adapter` et `httpapi` implémentent / consomment ces ports ; seul `cmd/velouse` connaît toutes les implémentations.
 
 ## Le cœur : la série minute par jour (`DaySeries`)
 

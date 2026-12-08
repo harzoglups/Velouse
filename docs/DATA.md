@@ -45,7 +45,7 @@ Colonnes utiles : `station_id`, `name`, `latitude`, `longitude`, `capacity`, `nu
 
 ### 2.1 Archive brute (source de vérité)
 
-`data/raw/YYYY/MM/DD.jsonl.zst` : une ligne JSON par relevé réussi, `{"fetched_at": "...", "status": <station_status.json tel que reçu>}`, plus une ligne `station_information` par jour. Écrite **avant** tout traitement. Volume estimé : 1–3 Go/an.
+`data/raw/YYYY/MM/DD.jsonl.zst` (jour local) : une ligne JSON par réponse reçue, `{"kind": "station_status" | "station_information", "fetched_at": "<UTC>", "payload": <JSON tel que reçu>}` (`payload_text` si la réponse n'était pas du JSON valide). Un seul flux zstd par jour, vidé après chaque ligne ; après un redémarrage, un nouveau flux est concaténé ; une fin tronquée (crash) est ignorée à la lecture. Écrite **avant** tout traitement. Volume estimé : 1–3 Go/an.
 
 ### 2.2 Base SQLite (`data/velouse.db`, mode WAL)
 

@@ -1,0 +1,193 @@
+// Command velouse collects VélôToulouse station data and serves statistics.
+//
+//	velouse collect      poll the GBFS feed every minute (single DB writer)
+//	velouse serve        HTTP API + site (read-only DB)
+//	velouse backup       write a consistent copy of the database
+//	velouse healthcheck  exit 0 if the local /healthz is OK (for Docker)
+//	velouse version
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"syscall"
+	"time"
+	_ "time/tzdata" // the runtime image has no zoneinfo
+
+	_ "golang.org/x/crypto/x509roots/fallback" // the runtime image has no CA bundle
+
+	"github.com/harzoglups/velouse/internal/adapter/gbfs"
+	"github.com/harzoglups/velouse/internal/adapter/rawarchive"
+	"github.com/harzoglups/velouse/internal/adapter/sqlite"
+	"github.com/harzoglups/velouse/internal/httpapi"
+	"github.com/harzoglups/velouse/internal/usecase/collect"
+)
+
+// version is set at build time with -ldflags "-X main.version=...".
+var version = "dev"
+
+const timezone = "Europe/Paris"
+
+func main() {
+	log := slog.New(slog.NewTextHandler(os.Stdout, nil))
+	slog.SetDefault(log)
+
+	if len(os.Args) < 2 {
+		usage()
+		os.Exit(2)
+	}
+	cmd, args := os.Args[1], os.Args[2:]
+	var err error
+	switch cmd {
+	case "collect":
+		err = runCollect(args, log)
+	case "serve":
+		err = runServe(args, log)
+	case "backup":
+		err = runBackup(args)
+	case "healthcheck":
+		err = runHealthcheck(args)
+	case "version":
+		fmt.Println(version)
+	default:
+		usage()
+		os.Exit(2)
+	}
+	if err != nil {
+		log.Error(cmd+" failed", "err", err)
+		os.Exit(1)
+	}
+}
+
+func usage() {
+	fmt.Fprintln(os.Stderr, "usage: velouse <collect|serve|backup|healthcheck|version> [flags]")
+}
+
+func dbPath(dataDir string) string { return filepath.Join(dataDir, "velouse.db") }
+
+func signalContext() (context.Context, context.CancelFunc) {
+	return signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+}
+
+func runCollect(args []string, log *slog.Logger) error {
+	fs := flag.NewFlagSet("collect", flag.ExitOnError)
+	data := fs.String("data", "./data", "data directory")
+	feed := fs.String("feed", gbfs.DefaultBaseURL, "GBFS v3 base URL")
+	interval := fs.Duration("interval", time.Minute, "polling interval")
+	fs.Parse(args)
+
+	loc, err := time.LoadLocation(timezone)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(*data, 0o755); err != nil {
+		return err
+	}
+	store, err := sqlite.Open(dbPath(*data), false)
+	if err != nil {
+		return err
+	}
+	defer store.Close()
+	archive := rawarchive.NewWriter(filepath.Join(*data, "raw"), loc)
+	defer archive.Close()
+
+	c := &collect.Collector{
+		Feed:      gbfs.New(*feed, "velouse/"+version+" (+https://github.com/harzoglups/velouse)"),
+		Archive:   archive,
+		Store:     store,
+		Log:       log,
+		Loc:       loc,
+		Interval:  *interval,
+		BackupDir: filepath.Join(*data, "backups"),
+	}
+	ctx, stop := signalContext()
+	defer stop()
+	return c.Run(ctx)
+}
+
+func runServe(args []string, log *slog.Logger) error {
+	fs := flag.NewFlagSet("serve", flag.ExitOnError)
+	data := fs.String("data", "./data", "data directory")
+	addr := fs.String("addr", ":8080", "listen address")
+	fs.Parse(args)
+
+	store, err := openReadOnly(dbPath(*data))
+	if err != nil {
+		return err
+	}
+	defer store.Close()
+
+	srv := &http.Server{
+		Addr:              *addr,
+		Handler:           (&httpapi.Server{Status: store, Log: log, Version: version}).Handler(),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       120 * time.Second,
+	}
+	ctx, stop := signalContext()
+	defer stop()
+	go func() {
+		<-ctx.Done()
+		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		srv.Shutdown(shutdown)
+	}()
+	log.Info("serving", "addr", *addr, "version", version)
+	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
+}
+
+// openReadOnly waits for the collector to create the database on first start.
+func openReadOnly(path string) (*sqlite.Store, error) {
+	for i := 0; ; i++ {
+		if _, err := os.Stat(path); err == nil {
+			return sqlite.Open(path, true)
+		}
+		if i == 60 {
+			return nil, fmt.Errorf("database %s not found (is the collector running?)", path)
+		}
+		time.Sleep(time.Second)
+	}
+}
+
+func runBackup(args []string) error {
+	fs := flag.NewFlagSet("backup", flag.ExitOnError)
+	data := fs.String("data", "./data", "data directory")
+	out := fs.String("out", "", "destination file (must not exist)")
+	fs.Parse(args)
+	if *out == "" {
+		return errors.New("-out is required")
+	}
+	store, err := sqlite.Open(dbPath(*data), true)
+	if err != nil {
+		return err
+	}
+	defer store.Close()
+	return store.Backup(context.Background(), *out)
+}
+
+func runHealthcheck(args []string) error {
+	fs := flag.NewFlagSet("healthcheck", flag.ExitOnError)
+	url := fs.String("url", "http://127.0.0.1:8080/healthz", "health endpoint")
+	fs.Parse(args)
+	client := &http.Client{Timeout: 5 * time.Second}
+	resp, err := client.Get(*url)
+	if err != nil {
+		return err
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("health: HTTP %d", resp.StatusCode)
+	}
+	return nil
+}

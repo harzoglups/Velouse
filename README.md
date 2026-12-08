@@ -48,10 +48,8 @@ Détails : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Démarrage local
 
-> Les commandes ci-dessous seront disponibles à partir de la phase 1.
-
 ```bash
-# Prérequis : Go >= 1.23, Node >= 22
+# Prérequis : Go >= 1.26 (Node >= 22 pour le front, phase 3)
 
 # Collecteur (écrit dans ./data)
 go run ./cmd/velouse collect --data ./data
@@ -59,8 +57,8 @@ go run ./cmd/velouse collect --data ./data
 # API + site sur http://localhost:8080
 go run ./cmd/velouse serve --data ./data
 
-# Front en mode dev (proxy vers l'API locale)
-cd web && npm install && npm run dev
+# Tests
+go test ./...
 ```
 
 ## Documentation

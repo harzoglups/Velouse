@@ -2,5 +2,5 @@
 # NEVER commit deploy.local.conf.
 VPS_USER=user
 VPS_HOST=server.example.org
-VPS_PATH=~/services/velouse
+VPS_PATH=services/velouse   # relative to the remote home directory
 APP_HOST=velouse.example.org
