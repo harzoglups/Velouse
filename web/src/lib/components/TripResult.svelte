@@ -9,8 +9,9 @@
 		result: TripResult | null;
 		loading: boolean;
 		error: string;
+		expectedRows?: number; // skeleton height while loading (avoids layout shift)
 	}
-	let { title, subtitle, result, loading, error }: Props = $props();
+	let { title, subtitle, result, loading, error, expectedRows = 8 }: Props = $props();
 
 	let expanded = $state<string | null>(null);
 
@@ -41,9 +42,12 @@
 
 	{#if error}
 		<p class="rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">{error}</p>
-	{:else if loading && !result}
-		<div class="space-y-2" aria-busy="true">
-			{#each Array(6) as _, i (i)}<div class="h-11 animate-pulse rounded-xl bg-stone-100 dark:bg-stone-800"></div>{/each}
+	{:else if !result}
+		<div aria-busy={loading} aria-label="Calcul en cours">
+			<div class="mb-4 h-[5.5rem] animate-pulse rounded-xl bg-stone-100 dark:bg-stone-800"></div>
+			<div class="space-y-1.5">
+				{#each Array(expectedRows) as _, i (i)}<div class="h-10 animate-pulse rounded-xl bg-stone-100 dark:bg-stone-800"></div>{/each}
+			</div>
 		</div>
 	{:else if result && !usable.length}
 		<p class="text-sm text-stone-500">Pas encore assez de données pour ces stations et ce créneau.</p>

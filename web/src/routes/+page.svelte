@@ -19,11 +19,20 @@
 	let error = $state('');
 	let seq = 0;
 
+	// Restore the trip before the first render (URL first, then local memory):
+	// rendering the empty state first would make the layout jump.
+	if (!trip.fromQuery(page.url.searchParams)) trip.load();
+
 	onMount(() => {
 		stations.load();
-		if (!trip.fromQuery(page.url.searchParams)) trip.load();
 		mounted = true;
 	});
+
+	// number of 15-min slots in a "HH:MM-HH:MM" range
+	const rows = (range: string) => {
+		const [a, b] = range.split('-').map((t) => +t.slice(0, 2) * 60 + +t.slice(3));
+		return Math.max(1, Math.ceil((b - a) / 15));
+	};
 
 	async function openMap(t: 'dep' | 'arr') {
 		target = t;
@@ -227,6 +236,7 @@
 				title="Aller · départ {trip.go.replace('-', ' – ')}"
 				subtitle="{names(trip.dep)} → {names(trip.arr)} · {dayLabel}, {periodLabel}"
 				result={goRes}
+				expectedRows={rows(trip.go)}
 				{loading}
 				{error}
 			/>
@@ -235,6 +245,7 @@
 					title="Retour · départ {trip.back.replace('-', ' – ')}"
 					subtitle="{names(trip.arr)} → {names(trip.dep)} · {dayLabel}, {periodLabel}"
 					result={backRes}
+					expectedRows={rows(trip.back)}
 					{loading}
 					{error}
 				/>

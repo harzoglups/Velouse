@@ -60,7 +60,7 @@ Enjeux, pour rester proportionné :
 - [x] Vue station (état en direct, heatmap, tendance mensuelle)
 - [x] Page À propos (méthode, sources, licences), indicateur de précision
 - [x] PWA (manifest, icônes, service worker)
-- [ ] Lighthouse mobile ≥ 90 (à mesurer en production)
+- [x] Lighthouse mobile en production : performance 92–94, accessibilité 100, bonnes pratiques 100, SEO 100
 - [x] Compression gzip dans le serveur Go (le reverse proxy ne compresse pas) ; jamais sur les tuiles ni les requêtes Range
 
 ## Phase 4 — Plus tard
