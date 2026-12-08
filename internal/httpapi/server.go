@@ -32,6 +32,8 @@ type Server struct {
 	Now          func() time.Time
 	Log          *slog.Logger
 	Version      string
+	Site         fs.FS  // built site; nil = embedded placeholder page
+	TilesDir     string // map assets directory; empty or missing = no /tiles/
 
 	cache *responseCache
 }
@@ -51,7 +53,10 @@ func (s *Server) Handler() http.Handler {
 		s.Loc = time.UTC
 	}
 	s.cache = newResponseCache()
-	site, _ := fs.Sub(static, "static")
+	site := s.Site
+	if site == nil {
+		site, _ = fs.Sub(static, "static")
+	}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.healthz)
@@ -63,7 +68,10 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("GET /api/availability", s.availability)
 		mux.HandleFunc("GET /api/trip", s.trip)
 	}
-	mux.Handle("GET /", http.FileServerFS(site))
+	if s.TilesDir != "" && dirExists(s.TilesDir) {
+		mux.Handle("GET /tiles/", tilesHandler(s.TilesDir))
+	}
+	mux.Handle("GET /", siteHandler(site))
 	return securityHeaders(mux)
 }
 

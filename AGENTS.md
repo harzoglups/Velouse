@@ -46,7 +46,7 @@ Chaque commit met à jour les documents concernés (`README.md`, `AGENTS.md`, `d
 
 ### 7. Tester avant de déployer
 - `go vet ./... && go test ./...` doivent passer.
-- Front : `npm run check && npm run build` dans `web/`.
+- Front : `npm run check && npm run build` dans `web/`. Utiliser Node 24 (`web/.nvmrc`).
 - Lancer l'application en local (`velouse serve`) et vérifier le parcours concerné avant `./deploy.sh`.
 
 ### 8. Performance et sobriété

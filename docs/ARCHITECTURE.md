@@ -48,8 +48,12 @@ internal/
     sqlite/              # dépôts (repositories) + migrations SQL embarquées
     rawarchive/          # écriture/lecture JSONL zstd par jour
     maxhalford/          # lecture Parquet, normalisation des colonnes et identifiants
-  httpapi/               # handlers, DTO JSON, cache, healthz, fichiers statiques
-web/                     # SvelteKit (SPA statique, embarquée dans le binaire au build)
+  httpapi/               # handlers, DTO JSON, cache, healthz, site (SPA) et /tiles/
+  webui/                 # go:embed du site compilé (dist/ généré par `npm run build`)
+web/                     # SvelteKit 3 / Svelte 5 (SPA) : routes /, /carte, /station/{id}, /a-propos ;
+                         # #lib/api.ts (client typé), state.svelte.ts (trajet ↔ URL + localStorage),
+                         # components/ (StationPicker, StationMap, TripResult, Heatmap, TimeRange)
+scripts/                 # fetch-map-assets.sh, pull-backup.sh, install-backup-agent.sh
 Dockerfile               # image `scratch` + binaire cross-compilé par deploy.sh
 docker-compose.yml       # services collect + serve (aucune valeur privée)
 deploy.sh                # déploiement (lit deploy.local.conf, non versionné)

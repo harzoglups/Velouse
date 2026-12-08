@@ -53,14 +53,15 @@ Enjeux, pour rester proportionné :
 - [x] Performance : `/api/trip` < 100 ms à froid sur 2 ans (mesuré 32 ms)
 
 ## Phase 3 — Site
-- [ ] SvelteKit + Tailwind + shadcn-svelte, embarqué dans le binaire
-- [ ] Carte MapLibre + PMTiles de l'agglomération
-- [ ] Sélection multiple de stations (carte + recherche)
-- [ ] Vue « Mon trajet »
-- [ ] Vue station (heatmap, tendance mensuelle)
-- [ ] Page Sources & licences, indicateur de précision
-- [ ] PWA (manifest, service worker)
-- [ ] Lighthouse mobile ≥ 90
+- [x] SvelteKit 3 + Tailwind v4 (composants maison, cf. D20), embarqué dans le binaire
+- [x] Carte MapLibre + PMTiles de l'agglomération (auto-hébergée, chargée à la demande)
+- [x] Sélection multiple de stations (carte + recherche sans accents)
+- [x] Vue « Mon trajet » (aller + retour, URL partageable, mémorisé localement)
+- [x] Vue station (état en direct, heatmap, tendance mensuelle)
+- [x] Page À propos (méthode, sources, licences), indicateur de précision
+- [x] PWA (manifest, icônes, service worker)
+- [ ] Lighthouse mobile ≥ 90 (à mesurer en production)
+- [ ] Compression gzip des réponses (vérifier ce que fait le reverse proxy)
 
 ## Phase 4 — Plus tard
 - [ ] Filtres jours fériés / vacances scolaires (zone C)

@@ -1,0 +1,116 @@
+// Typed client for the Velouse HTTP API (docs/API.md).
+
+export type Ratio = number | null;
+
+export interface Live {
+	mech: number;
+	elec: number;
+	docks: number;
+	disabled: number;
+	renting: boolean;
+	returning: boolean;
+	connected: boolean;
+}
+
+export interface Station {
+	id: string;
+	name: string;
+	address: string;
+	lat: number;
+	lon: number;
+	capacity: number;
+	bonus: boolean;
+	live: Live | null;
+}
+
+export interface Meta {
+	days_used: number;
+	resolution_s: number[] | null;
+}
+
+export interface TripSlot {
+	start: string;
+	bike_ok: Ratio;
+	dock_ok: Ratio;
+	trip_ok: Ratio;
+	dep_stations: Record<string, Ratio>;
+	arr_stations: Record<string, Ratio>;
+	coverage: number;
+}
+
+export interface TripResult {
+	meta: Meta;
+	slots: TripSlot[];
+}
+
+export interface HeatmapResult {
+	meta: Meta;
+	rows: { weekday: number; values: Ratio[] }[];
+}
+
+export interface MonthlyResult {
+	meta: Meta;
+	months: { month: string; ok: Ratio; coverage: number }[];
+}
+
+export interface Filters {
+	days: string; // "1-5", "6-7", "all"
+	min: number;
+	type: 'any' | 'electric';
+	period: '12m' | 'all';
+}
+
+export const HISTORY_START = '2023-08-01';
+
+// Service area: stations outside (workshops, test terminals) are hidden.
+const AREA = { minLat: 43.45, maxLat: 43.8, minLon: 1.2, maxLon: 1.7 };
+
+async function get<T>(path: string, params: Record<string, string | number | undefined> = {}): Promise<T> {
+	const q = new URLSearchParams();
+	for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== '') q.set(k, String(v));
+	const url = q.size ? `${path}?${q}` : path;
+	const res = await fetch(url);
+	if (!res.ok) {
+		const body = await res.json().catch(() => ({}));
+		throw new Error(body.error ?? `HTTP ${res.status}`);
+	}
+	return res.json();
+}
+
+function common(f: Filters) {
+	return {
+		days: f.days,
+		min: f.min > 1 ? f.min : undefined,
+		type: f.type === 'electric' ? 'electric' : undefined,
+		from: f.period === 'all' ? HISTORY_START : undefined
+	};
+}
+
+export async function fetchStations(): Promise<{ updated_at: string; stations: Station[] }> {
+	const data = await get<{ updated_at: string; stations: Station[] }>('/api/stations');
+	data.stations = data.stations.filter(
+		(s) => s.lat >= AREA.minLat && s.lat <= AREA.maxLat && s.lon >= AREA.minLon && s.lon <= AREA.maxLon
+	);
+	return data;
+}
+
+export function fetchTrip(dep: string[], arr: string[], depart: string, ride: number, f: Filters) {
+	return get<TripResult>('/api/trip', {
+		dep: dep.join(','),
+		arr: arr.join(','),
+		depart,
+		ride,
+		slot: 15,
+		...common(f)
+	});
+}
+
+export function fetchHeatmap(id: string, mode: 'bikes' | 'docks', f: Filters) {
+	const c = common(f);
+	return get<HeatmapResult>(`/api/stations/${id}/heatmap`, { mode, min: c.min, type: c.type, from: c.from, slot: 60 });
+}
+
+export function fetchMonthly(id: string, mode: 'bikes' | 'docks', range: string, f: Filters) {
+	const c = common(f);
+	return get<MonthlyResult>(`/api/stations/${id}/monthly`, { mode, range, days: f.days, min: c.min, type: c.type });
+}

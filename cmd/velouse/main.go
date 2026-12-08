@@ -15,6 +15,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	iofs "io/fs"
 	"log/slog"
 	"net/http"
 	"os"
@@ -36,6 +37,7 @@ import (
 	"github.com/harzoglups/velouse/internal/usecase/importer"
 	"github.com/harzoglups/velouse/internal/usecase/rebuild"
 	"github.com/harzoglups/velouse/internal/usecase/stats"
+	"github.com/harzoglups/velouse/internal/webui"
 )
 
 // version is set at build time with -ldflags "-X main.version=...".
@@ -131,6 +133,7 @@ func runServe(args []string, log *slog.Logger) error {
 	fs := flag.NewFlagSet("serve", flag.ExitOnError)
 	data := fs.String("data", "./data", "data directory")
 	addr := fs.String("addr", ":8080", "listen address")
+	tiles := fs.String("tiles", "", "map assets directory (default <data>/tiles)")
 	fs.Parse(args)
 
 	loc, err := time.LoadLocation(timezone)
@@ -138,6 +141,13 @@ func runServe(args []string, log *slog.Logger) error {
 		return err
 	}
 
+	if *tiles == "" {
+		*tiles = filepath.Join(*data, "tiles")
+	}
+	var site iofs.FS
+	if webui.Available() {
+		site = webui.FS()
+	}
 	store, err := openReadOnly(dbPath(*data))
 	if err != nil {
 		return err
@@ -153,6 +163,8 @@ func runServe(args []string, log *slog.Logger) error {
 			Loc:          loc,
 			Log:          log,
 			Version:      version,
+			Site:         site,
+			TilesDir:     *tiles,
 		}).Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,

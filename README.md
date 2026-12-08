@@ -41,7 +41,7 @@ Velouse n'est ni affilié à, ni soutenu par, Tisséo, Toulouse Métropole ou JC
 
 - **Backend** : Go (binaire unique : collecteur + API + fichiers statiques)
 - **Stockage** : SQLite + archive brute JSONL compressée (zstd)
-- **Front** : SvelteKit (SPA statique), TypeScript, Tailwind, MapLibre GL + PMTiles
+- **Front** : SvelteKit 3 / Svelte 5 (SPA embarquée dans le binaire), TypeScript, Tailwind v4, MapLibre GL + PMTiles auto-hébergé
 - **Déploiement** : Docker Compose derrière un reverse proxy
 
 Détails : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
@@ -49,7 +49,7 @@ Détails : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 ## Démarrage local
 
 ```bash
-# Prérequis : Go >= 1.26 (Node >= 22 pour le front, phase 3)
+# Prérequis : Go >= 1.26 (Node 24 pour le front)
 
 # Collecteur (écrit dans ./data)
 go run ./cmd/velouse collect --data ./data
@@ -57,9 +57,14 @@ go run ./cmd/velouse collect --data ./data
 # API + site sur http://localhost:8080
 go run ./cmd/velouse serve --data ./data
 
+# Front en mode dev (Node 24) : proxy /api et /tiles vers le serve local
+cd web && npm install && npm run dev
+
 # Tests
-go test ./...
+go test ./... && (cd web && npm run check)
 ```
+
+Le binaire embarque le site compilé (`cd web && npm run build`) ; sans compilation, une page d'attente est servie. Les tuiles de la carte se téléchargent avec `scripts/fetch-map-assets.sh` (voir [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
 
 ## Documentation
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Deploy Velouse to the server described in deploy.local.conf (gitignored).
-# Usage: ./deploy.sh [--with-collector] [--skip-backup] [--skip-tests] [--dry-run] [--help]
+# Usage: ./deploy.sh [--with-collector] [--with-tiles] [--skip-backup] [--skip-tests] [--dry-run] [--help]
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
@@ -11,11 +11,12 @@ step() { echo -e "${YELLOW}$*${NC}"; }
 ok()   { echo -e "${GREEN}✓ $*${NC}"; }
 die()  { echo -e "${RED}✗ $*${NC}" >&2; exit 1; }
 
-WITH_COLLECTOR=false SKIP_BACKUP=false SKIP_TESTS=false DRY_RUN=false
+WITH_COLLECTOR=false WITH_TILES=false SKIP_BACKUP=false SKIP_TESTS=false DRY_RUN=false
 for arg in "$@"; do
   case "$arg" in
     --with-collector) WITH_COLLECTOR=true ;;
     --skip-backup)    SKIP_BACKUP=true ;;
+    --with-tiles)     WITH_TILES=true ;;
     --skip-tests)     SKIP_TESTS=true ;;
     --dry-run)        DRY_RUN=true ;;
     --help)
@@ -24,7 +25,9 @@ Usage: ./deploy.sh [options]
   --with-collector  also restart the collector (only needed when its code changed;
                     it is always started if not running)
   --skip-backup     do not download a database backup first
-  --skip-tests      do not run go vet / go test
+  --with-tiles      also upload map assets (LOCAL_TILES_DIR, default ./data/tiles;
+                    see scripts/fetch-map-assets.sh)
+  --skip-tests      do not run tests and type checks
   --dry-run         build and show what would be synced, change nothing remotely
 Configuration: deploy.local.conf (copy deploy.local.conf.example)
 EOF
@@ -44,6 +47,9 @@ done
 VPS_PATH="${VPS_PATH#"$HOME"/}"
 VPS_PATH="${VPS_PATH#\~/}"
 TARGET="$VPS_USER@$VPS_HOST"
+# Optional: directory holding a working node/npm, prepended to PATH.
+[ -n "${NODE_BIN_DIR:-}" ] && export PATH="$NODE_BIN_DIR:$PATH"
+LOCAL_TILES_DIR="${LOCAL_TILES_DIR:-$ROOT/data/tiles}"
 # The login shell on the server may not be bash: always wrap remote commands.
 remote() { ssh "$TARGET" "bash -c '$*'"; }
 
@@ -56,13 +62,16 @@ ok "SSH and server .env"
 
 if [ "$SKIP_TESTS" = false ]; then
   step "[2/6] Tests"
-  (cd "$ROOT" && go vet ./... && go test ./...) || die "tests failed"
+  (cd "$ROOT" && go vet ./... && go test ./...) || die "Go tests failed"
+  (cd "$ROOT/web" && npm run check --silent) || die "web type check failed"
   ok "tests passed"
 else
   step "[2/6] Tests skipped"
 fi
 
-step "[3/6] Build linux/amd64 binary"
+step "[3/6] Build site and linux/amd64 binary"
+(cd "$ROOT/web" && npm ci --silent && npm run build --silent >/dev/null) || die "web build failed"
+[ -f "$ROOT/internal/webui/dist/index.html" ] || die "web build produced no index.html"
 VERSION="$(cd "$ROOT" && git describe --always --dirty 2>/dev/null || echo dev)"
 (cd "$ROOT" && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
   go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o dist/velouse ./cmd/velouse)
@@ -92,6 +101,11 @@ fi
 
 step "[5/6] Sync and restart"
 remote "mkdir -p $VPS_PATH/data $VPS_PATH/dist"
+if [ "$WITH_TILES" = true ]; then
+  [ -f "$LOCAL_TILES_DIR/toulouse.pmtiles" ] || die "no map assets in $LOCAL_TILES_DIR (run scripts/fetch-map-assets.sh)"
+  rsync -az --delete "$LOCAL_TILES_DIR/" "$TARGET:$VPS_PATH/data/tiles/"
+  ok "map assets uploaded ($(du -sh "$LOCAL_TILES_DIR" | cut -f1))"
+fi
 (cd "$ROOT" && rsync -az --relative "${FILES[@]}" "$TARGET:$VPS_PATH/")
 remote "cd $VPS_PATH && docker-compose build serve && docker-compose up -d --no-deps serve"
 if [ "$WITH_COLLECTOR" = true ] || ! remote "docker ps --format {{.Names}} | grep -qx velouse-collect"; then

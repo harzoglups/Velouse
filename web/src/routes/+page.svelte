@@ -1,0 +1,248 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { page } from '$app/state';
+	import { replaceState } from '$app/navigation';
+	import { fetchTrip, type TripResult as Result } from '#lib/api.ts';
+	import { trip, stations } from '#lib/state.svelte.ts';
+	import StationPicker from '#lib/components/StationPicker.svelte';
+	import TimeRange from '#lib/components/TimeRange.svelte';
+	import TripResult from '#lib/components/TripResult.svelte';
+
+	let mounted = $state(false);
+	let showMap = $state(false);
+	let target = $state<'dep' | 'arr'>('dep');
+	let StationMap: typeof import('#lib/components/StationMap.svelte').default | undefined = $state();
+
+	let goRes = $state<Result | null>(null);
+	let backRes = $state<Result | null>(null);
+	let loading = $state(false);
+	let error = $state('');
+	let seq = 0;
+
+	onMount(() => {
+		stations.load();
+		if (!trip.fromQuery(page.url.searchParams)) trip.load();
+		mounted = true;
+	});
+
+	async function openMap(t: 'dep' | 'arr') {
+		target = t;
+		showMap = true;
+		StationMap ??= (await import('#lib/components/StationMap.svelte')).default;
+	}
+
+	function pick(id: string) {
+		const list = target === 'dep' ? trip.dep : trip.arr;
+		const other = target === 'dep' ? trip.arr : trip.dep;
+		if (other.includes(id)) return;
+		const next = list.includes(id) ? list.filter((x) => x !== id) : [...list, id].slice(0, 10);
+		if (target === 'dep') trip.dep = next;
+		else trip.arr = next;
+	}
+
+	function example() {
+		trip.dep = ['61', '93']; // Gare Matabiau
+		trip.arr = ['10', '6']; // Esquirol, Capitole
+		trip.go = '07:30-09:30';
+		trip.back = '17:00-19:30';
+		trip.withBack = true;
+		trip.ride = 10;
+	}
+
+	// Keep URL + storage in sync and (re)load results, debounced.
+	$effect(() => {
+		if (!mounted) return;
+		const query = trip.toQuery().toString();
+		replaceState(`?${query}`, {});
+		trip.save();
+		if (!trip.ready) {
+			goRes = backRes = null;
+			return;
+		}
+		const dep = [...trip.dep];
+		const arr = [...trip.arr];
+		const { go, back, withBack, ride } = trip;
+		const filters = { ...trip.filters };
+		const id = ++seq;
+		loading = true;
+		const timer = setTimeout(async () => {
+			try {
+				const [a, r] = await Promise.all([
+					fetchTrip(dep, arr, go, ride, filters),
+					withBack ? fetchTrip(arr, dep, back, ride, filters) : Promise.resolve(null)
+				]);
+				if (id !== seq) return;
+				goRes = a;
+				backRes = r;
+				error = '';
+			} catch (e) {
+				if (id === seq) error = `Impossible de calculer : ${(e as Error).message}`;
+			} finally {
+				if (id === seq) loading = false;
+			}
+		}, 250);
+		return () => clearTimeout(timer);
+	});
+
+	const names = (ids: string[]) => ids.map((id) => stations.name(id)).join(' ou ');
+	const dayLabel = $derived(
+		({ '1-5': 'jours ouvrés', '6-7': 'week-ends', all: 'tous les jours' } as Record<string, string>)[trip.filters.days] ?? 'jours choisis'
+	);
+	const periodLabel = $derived(trip.filters.period === 'all' ? 'tout l’historique' : '12 derniers mois');
+</script>
+
+<svelte:head><title>Velouse — mon trajet en VélôToulouse</title></svelte:head>
+
+{#if !trip.ready}
+	<section class="mb-6">
+		<h1 class="text-2xl font-bold tracking-tight sm:text-3xl">Vais-je trouver un vélo… et une place ?</h1>
+		<p class="mt-2 max-w-2xl text-stone-600 dark:text-stone-400">
+			Choisissez vos stations de départ et d’arrivée (plusieurs si vous acceptez de marcher un peu) : Velouse
+			calcule, à partir de l’historique, la probabilité que votre trajet se passe sans souci, créneau par
+			créneau.
+		</p>
+		<button type="button" class="btn btn-ghost mt-3 -ml-2 text-brand-700 dark:text-brand-100" onclick={example}>
+			Voir un exemple : Gare Matabiau → Capitole
+		</button>
+	</section>
+{/if}
+
+<div class="grid gap-5 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+	<form class="space-y-5" onsubmit={(e) => e.preventDefault()}>
+		<div class="card space-y-4">
+			<StationPicker
+				label="Départ"
+				hint="Station de départ (ex. Matabiau)"
+				tone="dep"
+				bind:selected={trip.dep}
+				stations={stations.list}
+				active={showMap && target === 'dep'}
+				onactivate={() => openMap('dep')}
+			/>
+			<div class="flex justify-center">
+				<button
+					type="button"
+					class="btn btn-ghost py-1 text-xs"
+					onclick={() => trip.swap()}
+					disabled={!trip.dep.length && !trip.arr.length}>⇅ Inverser</button
+				>
+			</div>
+			<StationPicker
+				label="Arrivée"
+				hint="Station d’arrivée"
+				tone="arr"
+				bind:selected={trip.arr}
+				stations={stations.list}
+				active={showMap && target === 'arr'}
+				onactivate={() => openMap('arr')}
+			/>
+			{#if stations.error}<p class="text-sm text-red-600">Stations indisponibles : {stations.error}</p>{/if}
+		</div>
+
+		{#if showMap && StationMap}
+			<div class="lg:hidden">
+				<StationMap stations={stations.list} dep={trip.dep} arr={trip.arr} onpick={pick} class="h-72" />
+			</div>
+		{/if}
+
+		<div class="card space-y-4">
+			<TimeRange label="Aller : je pars entre" id="go" bind:value={trip.go} />
+			<label class="flex items-center gap-2 text-sm font-medium">
+				<input type="checkbox" class="size-4 accent-brand-600" bind:checked={trip.withBack} />
+				Calculer aussi le retour
+			</label>
+			{#if trip.withBack}
+				<TimeRange label="Retour : je repars entre" id="back" bind:value={trip.back} />
+			{/if}
+			<div>
+				<label class="label" for="ride">Durée du trajet à vélo : {trip.ride} min</label>
+				<input id="ride" type="range" min="5" max="60" step="5" class="w-full accent-brand-600" bind:value={trip.ride} />
+			</div>
+		</div>
+
+		<details class="card group">
+			<summary class="cursor-pointer list-none text-sm font-semibold">
+				<span class="flex items-center justify-between">Options <span class="text-stone-400 group-open:rotate-180">⌄</span></span>
+			</summary>
+			<div class="mt-4 space-y-4">
+				<div>
+					<span class="label">Jours</span>
+					<div class="flex flex-wrap gap-1.5">
+						{#each [['1-5', 'Lun–Ven'], ['6-7', 'Week-end'], ['all', 'Tous']] as [v, l] (v)}
+							<button
+								type="button"
+								class="btn py-1.5 {trip.filters.days === v ? 'btn-primary' : 'btn-ghost border border-stone-200 dark:border-stone-700'}"
+								onclick={() => (trip.filters.days = v)}>{l}</button
+							>
+						{/each}
+					</div>
+				</div>
+				<div>
+					<span class="label">Vélos nécessaires au départ</span>
+					<div class="flex flex-wrap gap-1.5">
+						{#each [1, 2, 3] as n (n)}
+							<button
+								type="button"
+								class="btn py-1.5 {trip.filters.min === n ? 'btn-primary' : 'btn-ghost border border-stone-200 dark:border-stone-700'}"
+								onclick={() => (trip.filters.min = n)}>{n === 1 ? 'Au moins 1' : `Au moins ${n}`}</button
+							>
+						{/each}
+					</div>
+					<p class="mt-1 text-xs text-stone-500">Un vélo resté seul est souvent en panne : « au moins 2 » est plus prudent.</p>
+				</div>
+				<label class="flex items-center gap-2 text-sm font-medium">
+					<input
+						type="checkbox"
+						class="size-4 accent-brand-600"
+						checked={trip.filters.type === 'electric'}
+						onchange={(e) => (trip.filters.type = e.currentTarget.checked ? 'electric' : 'any')}
+					/>
+					Vélo électrique uniquement
+				</label>
+				<div>
+					<span class="label">Période analysée</span>
+					<div class="flex flex-wrap gap-1.5">
+						{#each [['12m', '12 derniers mois'], ['all', 'Tout l’historique']] as [v, l] (v)}
+							<button
+								type="button"
+								class="btn py-1.5 {trip.filters.period === v ? 'btn-primary' : 'btn-ghost border border-stone-200 dark:border-stone-700'}"
+								onclick={() => (trip.filters.period = v as '12m' | 'all')}>{l}</button
+							>
+						{/each}
+					</div>
+				</div>
+			</div>
+		</details>
+	</form>
+
+	<div class="space-y-5 {trip.ready ? 'max-lg:order-first' : ''}">
+		{#if showMap && StationMap}
+			<div class="hidden lg:block">
+				<StationMap stations={stations.list} dep={trip.dep} arr={trip.arr} onpick={pick} class="h-96" />
+			</div>
+		{/if}
+
+		{#if trip.ready}
+			<TripResult
+				title="Aller · départ {trip.go.replace('-', ' – ')}"
+				subtitle="{names(trip.dep)} → {names(trip.arr)} · {dayLabel}, {periodLabel}"
+				result={goRes}
+				{loading}
+				{error}
+			/>
+			{#if trip.withBack}
+				<TripResult
+					title="Retour · départ {trip.back.replace('-', ' – ')}"
+					subtitle="{names(trip.arr)} → {names(trip.dep)} · {dayLabel}, {periodLabel}"
+					result={backRes}
+					{loading}
+					{error}
+				/>
+			{/if}
+		{:else}
+			<div class="card grid min-h-48 place-items-center text-center text-sm text-stone-500">
+				<p>Choisissez au moins une station de départ et une station d’arrivée.</p>
+			</div>
+		{/if}
+	</div>
+</div>

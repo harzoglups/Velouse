@@ -87,3 +87,17 @@ Format court : contexte → décision → conséquences. Les plus récentes en b
 ### D19 — Statistiques calculées à la volée + cache de réponses
 **Contexte** : mesuré 32 ms pour un trajet 4 stations sur 2 ans à froid, < 1 ms en cache.
 **Décision** : pas de pré-agrégats ; cache mémoire des réponses (30 min, 1 000 entrées) et calculs simultanés limités au nombre de cœurs. Pas de cache des séries décodées tant que ce n'est pas nécessaire.
+
+### D20 — Composants maison avec Tailwind plutôt que shadcn-svelte
+**Contexte** : D11 prévoyait shadcn-svelte. Le site v1 n'a besoin que d'une poignée de composants (sélecteur de stations, plages horaires, barres, heatmap).
+**Décision** : composants Svelte 5 maison stylés avec Tailwind v4 (classes `card`, `btn`, `input`, niveaux de couleur `lvl-*` dans `app.css`). Pas de dépendance UI.
+**Conséquences** : bundle initial ~70 Ko gzip hors carte ; à reconsidérer si l'interface grossit (formulaires complexes, dialogues).
+
+### D21 — Ressources de carte hors du binaire, dans `data/tiles`
+**Décision** : tuiles PMTiles (~31 Mo, agglomération, zoom ≤ 15), polices et icônes téléchargées par `scripts/fetch-map-assets.sh` et envoyées par `./deploy.sh --with-tiles` ; servies par `velouse serve` sous `/tiles/` (requêtes Range). MapLibre et son worker ne sont chargés qu'à l'ouverture d'une carte.
+**Conséquences** : le binaire reste léger ; mise à jour des tuiles indépendante du code (quelques fois par an suffit).
+
+### D22 — SvelteKit 3 : particularités
+- Alias `#lib/…` (imports de sous-chemins Node) avec extension explicite (`#lib/api.ts`) à la place de `$lib`.
+- Service worker via `$app/manifest` et `$app/env` (`$service-worker` a disparu).
+- Site 100 % client (`ssr = false`), `adapter-static` avec `fallback: index.html`, sortie dans `internal/webui/dist` (embarqué par `go:embed`).

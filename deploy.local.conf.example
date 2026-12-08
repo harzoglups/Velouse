@@ -6,3 +6,7 @@ VPS_PATH=services/velouse   # relative to the remote home directory
 APP_HOST=velouse.example.org
 # Optional: where scripts/pull-backup.sh stores the off-server copy
 # LOCAL_BACKUP_DIR=~/Backups/velouse
+# Optional: directory with a working node/npm (prepended to PATH by deploy.sh)
+# NODE_BIN_DIR=/path/to/node/bin
+# Optional: local map assets uploaded by ./deploy.sh --with-tiles
+# LOCAL_TILES_DIR=./data/tiles

@@ -49,8 +49,8 @@ Les deux montent `./data` (`velouse.db`, `raw/`, `backups/`, `tiles/`). Le conte
 ## Procédure `./deploy.sh`
 
 1. Vérifie la connexion SSH et la présence de `<VPS_PATH>/.env`.
-2. `go vet` + `go test`.
-3. Compile `dist/velouse` (linux/amd64, statique, version = `git describe`).
+2. `go vet` + `go test`, `npm run check` dans `web/`.
+3. Compile le site (`npm ci && npm run build` → `internal/webui/dist`), puis `dist/velouse` (linux/amd64, statique, version = `git describe`), qui embarque le site.
 4. Sauvegarde : `velouse backup` dans le conteneur `collect`, copie locale dans `backups/` (non versionné, 10 conservées).
 5. `rsync` de **4 fichiers seulement** : `Dockerfile`, `.dockerignore`, `docker-compose.yml`, `dist/velouse` (jamais `data/`).
 6. Sur le serveur : `docker-compose build serve`, puis
@@ -58,9 +58,21 @@ Les deux montent `./data` (`velouse.db`, `raw/`, `backups/`, `tiles/`). Le conte
    - `docker-compose up -d --no-deps collect` **seulement** si le collecteur ne tourne pas ou si `--with-collector` est passé : il n'est jamais redémarré inutilement et garde son ancienne image tant qu'on ne le demande pas.
 7. Vérifie `https://$APP_HOST/healthz` (jusqu'à 2 min).
 
-Options : `--with-collector`, `--skip-backup`, `--skip-tests`, `--dry-run`, `--help`.
+Options : `--with-collector`, `--with-tiles`, `--skip-backup`, `--skip-tests`, `--dry-run`, `--help`.
 
-Prérequis sur le poste qui déploie : Go, rsync, accès SSH par clé.
+Prérequis sur le poste qui déploie : Go, Node 24 (`NODE_BIN_DIR` dans `deploy.local.conf` si le `node` par défaut ne convient pas), rsync, accès SSH par clé.
+
+### Ressources de carte
+
+Les tuiles et polices ne sont ni dans git ni dans le binaire. Pour les (re)télécharger puis les envoyer :
+
+```bash
+go install github.com/protomaps/go-pmtiles@latest   # une fois
+scripts/fetch-map-assets.sh                          # → ./data/tiles (~31 Mo)
+./deploy.sh --with-tiles
+```
+
+Une mise à jour quelques fois par an suffit (nouvelles rues, nouvelles stations sans effet : les stations viennent de l'API).
 
 Le shell de connexion du serveur peut ne pas être bash : les commandes distantes sont lancées via `ssh … "bash -c '…'"`.
 
