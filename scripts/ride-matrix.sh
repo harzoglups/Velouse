@@ -6,6 +6,7 @@
 #   3. start OSRM for a few minutes, query the matrix, stop OSRM
 # The previous matrix is kept if anything fails.
 set -euo pipefail
+export PATH="/usr/local/bin:/usr/bin:/bin:$PATH" # cron runs with a minimal PATH
 cd "$(dirname "$0")/.."
 
 IMAGE="ghcr.io/project-osrm/osrm-backend:v5.27.1"
@@ -34,9 +35,12 @@ fi
 osrm() { docker run --rm -u "$USER_ID" -v "$PWD/$DIR:/data" "$IMAGE" "$@"; }
 if [ ! -f "$DIR/region.osrm.mldgr" ]; then
   log "preparing routing data (bicycle profile)"
-  osrm osrm-extract -p /opt/bicycle.lua /data/region.osm.pbf >/dev/null
-  osrm osrm-partition /data/region.osrm >/dev/null
-  osrm osrm-customize /data/region.osrm >/dev/null
+  # OSRM is verbose (thousands of map data warnings): keep its output aside
+  {
+    osrm osrm-extract -p /opt/bicycle.lua /data/region.osm.pbf
+    osrm osrm-partition /data/region.osrm
+    osrm osrm-customize /data/region.osrm
+  } >"$DIR/prepare.log" 2>&1 || { log "preparation failed, see $DIR/prepare.log"; exit 1; }
 fi
 
 log "starting OSRM"
