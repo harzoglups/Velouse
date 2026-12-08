@@ -14,6 +14,8 @@
 	let StationMap: typeof import('#lib/components/StationMap.svelte').default | undefined = $state();
 	let map: { show(points: { lon: number; lat: number }[]): void } | undefined = $state();
 	let marker = $state<Place | null>(null);
+	let depPicker: { suggestAround(id: string): void } | undefined = $state();
+	let arrPicker: { suggestAround(id: string): void } | undefined = $state();
 	// One map instance, placed under the pickers on small screens, in the
 	// results column on large ones.
 	let wide = $state(false);
@@ -62,9 +64,11 @@
 		const list = target === 'dep' ? trip.dep : trip.arr;
 		const other = target === 'dep' ? trip.arr : trip.dep;
 		if (other.includes(id)) return;
-		const next = list.includes(id) ? list.filter((x) => x !== id) : [...list, id].slice(0, 10);
+		const adding = !list.includes(id);
+		const next = adding ? [...list, id].slice(0, 10) : list.filter((x) => x !== id);
 		if (target === 'dep') trip.dep = next;
 		else trip.arr = next;
+		if (adding) (target === 'dep' ? depPicker : arrPicker)?.suggestAround(id);
 	}
 
 	function example() {
@@ -138,6 +142,7 @@
 	<form class="space-y-5" onsubmit={(e) => e.preventDefault()}>
 		<div class="card space-y-4">
 			<StationPicker
+				bind:this={depPicker}
 				label="Départ"
 				hint="Station, gare, rue, lieu… (ex. gare Matabiau)"
 				tone="dep"
@@ -156,6 +161,7 @@
 				>
 			</div>
 			<StationPicker
+				bind:this={arrPicker}
 				label="Arrivée"
 				hint="Station, rue, lieu de travail…"
 				tone="arr"

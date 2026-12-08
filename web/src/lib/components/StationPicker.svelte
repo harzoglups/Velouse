@@ -15,15 +15,23 @@
 	}
 	let { label, hint, tone, selected = $bindable(), stations, active = false, onactivate, onlocate }: Props = $props();
 
-	const NEARBY_RADIUS = 600; // metres: stations proposed around a chosen place
+	const NEARBY_RADIUS = 600; // metres: backup stations proposed around a chosen place or station
 
 	let query = $state('');
 	let open = $state(false);
 	let highlighted = $state(0);
 	let places = $state<Place[]>([]);
 	let loading = $state(false);
-	// Place chosen last: its other nearby stations are offered as backups.
-	let around = $state<{ place: Place; stations: { s: Station; d: number }[]; far: boolean } | null>(null);
+	// Station or place chosen last: the stations around it are offered as backups.
+	type Around = {
+		name: string;
+		lat: number;
+		lon: number;
+		place?: Place; // set when the anchor is a searched place (map marker)
+		stations: { s: Station; d: number }[];
+		far: boolean; // none within NEARBY_RADIUS: the next closest are shown instead
+	};
+	let around = $state<Around | null>(null);
 	const inputId = $derived(`picker-${tone}`);
 
 	const indexed = $derived(stations.map((s) => ({ s, w: words(`${s.name} ${s.address} ${s.id}`) })));
@@ -69,25 +77,33 @@
 	function remove(id: string) {
 		selected = selected.filter((x) => x !== id);
 	}
-	function nearest(p: Place) {
+	function nearest(p: { lat: number; lon: number }) {
 		return stations
 			.map((s) => ({ s, d: distance(p.lat, p.lon, s.lat, s.lon) }))
 			.sort((a, b) => a.d - b.d);
 	}
+	// Backup stations around an anchor (the stations of `list` other than the chosen one).
+	function suggest(anchor: { name: string; lat: number; lon: number }, list: { s: Station; d: number }[], place?: Place) {
+		const close = list.filter((x) => x.d <= NEARBY_RADIUS).slice(0, 4);
+		around = close.length
+			? { name: anchor.name, lat: anchor.lat, lon: anchor.lon, place, stations: close, far: false }
+			: { name: anchor.name, lat: anchor.lat, lon: anchor.lon, place, stations: list.slice(0, 2), far: true };
+	}
+	/** Offer the stations around a station chosen elsewhere (e.g. on the map). */
+	export function suggestAround(id: string) {
+		const st = byId.get(id);
+		if (st) suggest(st, nearest(st).filter((x) => x.s.id !== id));
+	}
 	function pick(it: Item) {
 		if (it.type === 'station') {
 			add(it.station.id);
-			around = null;
 			onlocate?.([it.station]);
+			suggestAround(it.station.id);
 		} else {
 			const list = nearest(it.place);
 			if (list.length) add(list[0].s.id); // the closest station is what the user means
 			onlocate?.(list.length ? [it.place, list[0].s] : [it.place], it.place);
-			const close = list.slice(1).filter((x) => x.d <= NEARBY_RADIUS).slice(0, 4);
-			// nothing within walking distance: still show the next ones, flagged as far
-			around = close.length
-				? { place: it.place, stations: close, far: false }
-				: { place: it.place, stations: list.slice(1, 3), far: true };
+			suggest(it.place, list.slice(1), it.place);
 		}
 		query = '';
 		open = false;
@@ -159,9 +175,9 @@
 		<div class="mb-2 rounded-xl bg-stone-50 p-2.5 text-xs dark:bg-stone-800/60">
 			<p class="mb-1.5 text-stone-600 dark:text-stone-300">
 				{#if around.far}
-					Aucune autre station à moins de {NEARBY_RADIUS} m de <strong>{around.place.name}</strong>. Les plus proches :
+					Aucune autre station à moins de {NEARBY_RADIUS} m de <strong>{around.name}</strong>. Les plus proches :
 				{:else}
-					Autres stations près de <strong>{around.place.name}</strong> (en secours) :
+					Autres stations près de <strong>{around.name}</strong> (en secours) :
 				{/if}
 			</p>
 			<div class="flex flex-wrap gap-1.5">
@@ -171,7 +187,7 @@
 						class="rounded-full border border-dashed border-stone-300 px-2.5 py-1 hover:border-solid hover:bg-white dark:border-stone-600 dark:hover:bg-stone-900"
 						onclick={() => {
 							add(s.id);
-							onlocate?.(around ? [around.place, s] : [s], around?.place);
+							onlocate?.(around ? [around, s] : [s], around?.place);
 						}}>+ {s.name} <span class="text-stone-500">· {formatDistance(d)}</span></button
 					>
 				{/each}
