@@ -64,7 +64,7 @@ Enjeux, pour rester proportionné :
 - [x] Compression gzip dans le serveur Go (le reverse proxy ne compresse pas) ; jamais sur les tuiles ni les requêtes Range
 
 - [x] Recherche sur la carte : stations et lieux (gares, rues, POI) au fil de la frappe, stations les plus proches d'un lieu
-- [ ] Même recherche de lieux dans les sélecteurs de « Mon trajet »
+- [x] Recherche de lieux dans les sélecteurs de « Mon trajet » : choisir un lieu ajoute la station la plus proche et propose les voisines (≤ 600 m) en secours
 
 ## Phase 4 — Plus tard
 - [ ] Filtres jours fériés / vacances scolaires (zone C)

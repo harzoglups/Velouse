@@ -158,6 +158,7 @@
 						tip.remove();
 					});
 					map = m;
+					if (pending) frame(m, pending, false);
 				});
 			} catch (e) {
 				failed = 'La carte ne peut pas être affichée.';
@@ -186,8 +187,41 @@
 	});
 
 	/** Centre the map on a point. */
+	let pending: { lon: number; lat: number }[] | undefined;
+
+	// Frame some points (one point: centre on it). Applied once the map is
+	// ready if called early.
+	export function show(points: { lon: number; lat: number }[]) {
+		if (!points.length) return;
+		if (!map) {
+			pending = points;
+			return;
+		}
+		frame(map, points, true);
+	}
+
+	function frame(m: MLMap, points: { lon: number; lat: number }[], animate: boolean) {
+		if (points.length === 1) {
+			const c: [number, number] = [points[0].lon, points[0].lat];
+			if (animate) m.flyTo({ center: c, zoom: 16 });
+			else m.jumpTo({ center: c, zoom: 16 });
+			return;
+		}
+		const lons = points.map((p) => p.lon);
+		const lats = points.map((p) => p.lat);
+		m.fitBounds(
+			[
+				[Math.min(...lons), Math.min(...lats)],
+				[Math.max(...lons), Math.max(...lats)]
+			],
+			{ padding: 70, maxZoom: 16, animate }
+		);
+	}
+
+	// Kept for the map page.
 	export function flyTo(lon: number, lat: number, zoom = 15.5) {
-		map?.flyTo({ center: [lon, lat], zoom });
+		if (map) map.flyTo({ center: [lon, lat], zoom });
+		else pending = [{ lon, lat }];
 	}
 
 	/** Centre the map on some stations. */

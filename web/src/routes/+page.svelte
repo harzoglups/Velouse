@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { page } from '$app/state';
 	import { replaceState } from '$app/navigation';
-	import { fetchTrip, type TripResult as Result } from '#lib/api.ts';
+	import { fetchTrip, type Place, type TripResult as Result } from '#lib/api.ts';
 	import { trip, stations } from '#lib/state.svelte.ts';
 	import StationPicker from '#lib/components/StationPicker.svelte';
 	import TimeRange from '#lib/components/TimeRange.svelte';
@@ -12,6 +12,11 @@
 	let showMap = $state(false);
 	let target = $state<'dep' | 'arr'>('dep');
 	let StationMap: typeof import('#lib/components/StationMap.svelte').default | undefined = $state();
+	let map: { show(points: { lon: number; lat: number }[]): void } | undefined = $state();
+	let marker = $state<Place | null>(null);
+	// One map instance, placed under the pickers on small screens, in the
+	// results column on large ones.
+	let wide = $state(false);
 
 	let goRes = $state<Result | null>(null);
 	let backRes = $state<Result | null>(null);
@@ -26,6 +31,11 @@
 	onMount(() => {
 		stations.load();
 		mounted = true;
+		const mq = matchMedia('(min-width: 1024px)');
+		wide = mq.matches;
+		const onchange = () => (wide = mq.matches);
+		mq.addEventListener('change', onchange);
+		return () => mq.removeEventListener('change', onchange);
 	});
 
 	// number of 15-min slots in a "HH:MM-HH:MM" range
@@ -38,6 +48,14 @@
 		target = t;
 		showMap = true;
 		StationMap ??= (await import('#lib/components/StationMap.svelte')).default;
+	}
+
+	// Something was chosen in a picker: show it on the map.
+	async function locate(t: 'dep' | 'arr', points: { lon: number; lat: number }[], place?: Place) {
+		marker = place ?? null;
+		await openMap(t);
+		await tick();
+		map?.show(points);
 	}
 
 	function pick(id: string) {
@@ -121,12 +139,13 @@
 		<div class="card space-y-4">
 			<StationPicker
 				label="Départ"
-				hint="Station de départ (ex. Matabiau)"
+				hint="Station, gare, rue, lieu… (ex. gare Matabiau)"
 				tone="dep"
 				bind:selected={trip.dep}
 				stations={stations.list}
 				active={showMap && target === 'dep'}
 				onactivate={() => openMap('dep')}
+				onlocate={(points, place) => locate('dep', points, place)}
 			/>
 			<div class="flex justify-center">
 				<button
@@ -138,20 +157,19 @@
 			</div>
 			<StationPicker
 				label="Arrivée"
-				hint="Station d’arrivée"
+				hint="Station, rue, lieu de travail…"
 				tone="arr"
 				bind:selected={trip.arr}
 				stations={stations.list}
 				active={showMap && target === 'arr'}
 				onactivate={() => openMap('arr')}
+				onlocate={(points, place) => locate('arr', points, place)}
 			/>
 			{#if stations.error}<p class="text-sm text-red-600">Stations indisponibles : {stations.error}</p>{/if}
 		</div>
 
-		{#if showMap && StationMap}
-			<div class="lg:hidden">
-				<StationMap stations={stations.list} dep={trip.dep} arr={trip.arr} onpick={pick} class="h-72" />
-			</div>
+		{#if showMap && StationMap && !wide}
+			<StationMap bind:this={map} stations={stations.list} dep={trip.dep} arr={trip.arr} {marker} onpick={pick} class="h-72" />
 		{/if}
 
 		<div class="card space-y-4">
@@ -225,10 +243,8 @@
 	</form>
 
 	<div class="space-y-5 {trip.ready ? 'max-lg:order-first' : ''}">
-		{#if showMap && StationMap}
-			<div class="hidden lg:block">
-				<StationMap stations={stations.list} dep={trip.dep} arr={trip.arr} onpick={pick} class="h-96" />
-			</div>
+		{#if showMap && StationMap && wide}
+			<StationMap bind:this={map} stations={stations.list} dep={trip.dep} arr={trip.arr} {marker} onpick={pick} class="h-96" />
 		{/if}
 
 		{#if trip.ready}

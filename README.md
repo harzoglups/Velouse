@@ -15,7 +15,7 @@ Projet gratuit, open-source, sans publicité ni compte utilisateur.
 ## Fonctionnalités prévues
 
 - Carte de toutes les stations avec leur état en direct
-- Choix d'une ou plusieurs stations de départ et d'arrivée
+- Choix d'une ou plusieurs stations de départ et d'arrivée, ou d'un lieu (gare, rue, université…) : les stations les plus proches sont proposées
 - Probabilité de trouver au moins *N* vélos (ou un vélo électrique) / au moins une place, par créneau de 15 min
 - Vue « trajet » : départ, arrivée à *t + durée*, risque combiné
 - Heatmaps jour × heure, tendances mensuelles

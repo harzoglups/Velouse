@@ -110,3 +110,7 @@ Format court : contexte → décision → conséquences. Les plus récentes en b
 **Contexte** : on connaît sa destination (« gare Saint-Agne »), pas le nom de la station. Nominatim interdit l'auto-complétion, la Base Adresse Nationale ne connaît pas les gares ni les lieux, les instances Overpass publiques sont instables.
 **Décision** : `tools/placesindex` (module Go séparé, pour ne pas alourdir le serveur) extrait des tuiles PMTiles les lieux nommés (arrêts et gares, rues, quartiers, universités, hôpitaux, parcs, sites d'activité…) → `data/tiles/places.json` (~15 000 entrées, ~1 Mo). Le serveur le charge en mémoire et répond à `/api/places?q=` (mots en préfixe, sans accents, mots-clés cachés par catégorie : « gare », « métro », « fac »…).
 **Conséquences** : aucune dépendance externe, aucune requête de l'utilisateur envoyée à un tiers, données cohérentes avec la carte (OSM, ODbL). Pas de recherche à l'adresse précise (numéro de rue).
+
+### D25 — Service worker : réseau d'abord pour les pages
+**Contexte** : servir la page depuis le cache en priorité montrait l'ancienne version du site pendant un chargement après chaque déploiement.
+**Décision** : seuls les fichiers de build hachés (`/_app/immutable/`) sont servis depuis le cache en priorité ; pages, API, manifeste et icônes passent par le réseau, le cache ne sert que hors ligne.

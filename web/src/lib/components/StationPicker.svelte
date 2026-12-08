@@ -1,5 +1,6 @@
 <script lang="ts">
-	import type { Station } from '#lib/api.ts';
+	import { fetchPlaces, type Place, type Station } from '#lib/api.ts';
+	import { distance, formatDistance, matches, words } from '#lib/text.ts';
 
 	interface Props {
 		label: string;
@@ -9,47 +10,105 @@
 		stations: Station[];
 		active?: boolean; // map clicks go to this picker
 		onactivate?: () => void;
+		// called when something is chosen, to centre a map on it (place = searched place)
+		onlocate?: (points: { lon: number; lat: number }[], place?: Place) => void;
 	}
-	let { label, hint, tone, selected = $bindable(), stations, active = false, onactivate }: Props = $props();
+	let { label, hint, tone, selected = $bindable(), stations, active = false, onactivate, onlocate }: Props = $props();
+
+	const NEARBY_RADIUS = 600; // metres: stations proposed around a chosen place
 
 	let query = $state('');
 	let open = $state(false);
 	let highlighted = $state(0);
+	let places = $state<Place[]>([]);
+	let loading = $state(false);
+	// Place chosen last: its other nearby stations are offered as backups.
+	let around = $state<{ place: Place; stations: { s: Station; d: number }[]; far: boolean } | null>(null);
 	const inputId = $derived(`picker-${tone}`);
 
-	const norm = (s: string) =>
-		s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-
-	const indexed = $derived(stations.map((s) => ({ s, key: norm(`${s.name} ${s.address} ${s.id}`) })));
-	const suggestions = $derived.by(() => {
-		const words = norm(query).split(' ').filter(Boolean);
-		if (!words.length) return [];
+	const indexed = $derived(stations.map((s) => ({ s, w: words(`${s.name} ${s.address} ${s.id}`) })));
+	const stationHits = $derived.by(() => {
+		const q = words(query);
+		if (!q.length) return [];
 		return indexed
-			.filter(({ s, key }) => !selected.includes(s.id) && words.every((w) => key.includes(w)))
-			.slice(0, 8)
+			.filter(({ s, w }) => !selected.includes(s.id) && matches(w, q))
+			.slice(0, 5)
 			.map(({ s }) => s);
 	});
 	const byId = $derived(new Map(stations.map((s) => [s.id, s])));
 
+	$effect(() => {
+		const q = query.trim();
+		if (q.length < 2) {
+			places = [];
+			return;
+		}
+		const ctrl = new AbortController();
+		loading = true;
+		const t = setTimeout(() => {
+			fetchPlaces(q, ctrl.signal)
+				.then((p) => (places = p))
+				.catch(() => {})
+				.finally(() => (loading = false));
+		}, 150);
+		return () => {
+			clearTimeout(t);
+			ctrl.abort();
+		};
+	});
+
+	type Item = { type: 'station'; station: Station } | { type: 'place'; place: Place };
+	const items = $derived<Item[]>([
+		...stationHits.map((station) => ({ type: 'station' as const, station })),
+		...places.map((place) => ({ type: 'place' as const, place }))
+	]);
+
 	function add(id: string) {
 		if (!selected.includes(id) && selected.length < 10) selected = [...selected, id];
-		query = '';
-		open = false;
 	}
 	function remove(id: string) {
 		selected = selected.filter((x) => x !== id);
 	}
+	function nearest(p: Place) {
+		return stations
+			.map((s) => ({ s, d: distance(p.lat, p.lon, s.lat, s.lon) }))
+			.sort((a, b) => a.d - b.d);
+	}
+	function pick(it: Item) {
+		if (it.type === 'station') {
+			add(it.station.id);
+			around = null;
+			onlocate?.([it.station]);
+		} else {
+			const list = nearest(it.place);
+			if (list.length) add(list[0].s.id); // the closest station is what the user means
+			onlocate?.(list.length ? [it.place, list[0].s] : [it.place], it.place);
+			const close = list.slice(1).filter((x) => x.d <= NEARBY_RADIUS).slice(0, 4);
+			// nothing within walking distance: still show the next ones, flagged as far
+			around = close.length
+				? { place: it.place, stations: close, far: false }
+				: { place: it.place, stations: list.slice(1, 3), far: true };
+		}
+		query = '';
+		open = false;
+	}
 	function onkeydown(e: KeyboardEvent) {
-		if (!suggestions.length) return;
-		if (e.key === 'ArrowDown') highlighted = (highlighted + 1) % suggestions.length;
-		else if (e.key === 'ArrowUp') highlighted = (highlighted - 1 + suggestions.length) % suggestions.length;
-		else if (e.key === 'Enter') add(suggestions[highlighted].id);
-		else if (e.key === 'Escape') open = false;
+		if (e.key === 'Escape') {
+			open = false;
+			return;
+		}
+		if (!items.length) return;
+		if (e.key === 'ArrowDown') highlighted = (highlighted + 1) % items.length;
+		else if (e.key === 'ArrowUp') highlighted = (highlighted - 1 + items.length) % items.length;
+		else if (e.key === 'Enter') pick(items[highlighted]);
 		else return;
 		e.preventDefault();
 	}
+	const backups = $derived(around?.stations.filter((x) => !selected.includes(x.s.id)) ?? []);
 	const dot = $derived(tone === 'dep' ? 'bg-dep' : 'bg-arr');
 	const ring = $derived(tone === 'dep' ? 'ring-dep' : 'ring-arr');
+	const optionClass = (i: number) =>
+		`flex w-full items-baseline justify-between gap-3 px-3 py-2 text-left ${i === highlighted ? 'bg-stone-100 dark:bg-stone-800' : ''}`;
 </script>
 
 <div class="relative">
@@ -87,46 +146,98 @@
 		</ul>
 	{/if}
 
-	<input
-		id={inputId}
-		class="input"
-		type="search"
-		autocomplete="off"
-		placeholder={selected.length ? 'Ajouter une station de secours…' : hint}
-		bind:value={query}
-		oninput={() => {
-			open = true;
-			highlighted = 0;
-		}}
-		onfocus={() => (open = true)}
-		onblur={() => setTimeout(() => (open = false), 150)}
-		{onkeydown}
-		role="combobox"
-		aria-expanded={open && suggestions.length > 0}
-		aria-controls="{inputId}-list"
-		aria-autocomplete="list"
-	/>
-	{#if open && suggestions.length}
-		<ul
-			id="{inputId}-list"
-			role="listbox"
-			class="absolute z-20 mt-1 max-h-72 w-full overflow-auto rounded-xl border border-stone-200 bg-white py-1 shadow-lg dark:border-stone-700 dark:bg-stone-900"
-		>
-			{#each suggestions as s, i (s.id)}
-				<li role="option" aria-selected={i === highlighted}>
+	{#if around && backups.length}
+		<div class="mb-2 rounded-xl bg-stone-50 p-2.5 text-xs dark:bg-stone-800/60">
+			<p class="mb-1.5 text-stone-600 dark:text-stone-300">
+				{#if around.far}
+					Aucune autre station à moins de {NEARBY_RADIUS} m de <strong>{around.place.name}</strong>. Les plus proches :
+				{:else}
+					Autres stations près de <strong>{around.place.name}</strong> (en secours) :
+				{/if}
+			</p>
+			<div class="flex flex-wrap gap-1.5">
+				{#each backups as { s, d } (s.id)}
 					<button
 						type="button"
-						class="flex w-full items-baseline justify-between gap-3 px-3 py-2 text-left {i === highlighted
-							? 'bg-stone-100 dark:bg-stone-800'
-							: ''}"
+						class="rounded-full border border-dashed border-stone-300 px-2.5 py-1 hover:border-solid hover:bg-white dark:border-stone-600 dark:hover:bg-stone-900"
+						onclick={() => {
+							add(s.id);
+							onlocate?.(around ? [around.place, s] : [s], around?.place);
+						}}>+ {s.name} <span class="text-stone-500">· {formatDistance(d)}</span></button
+					>
+				{/each}
+			</div>
+		</div>
+	{/if}
+
+	<div class="relative">
+		<input
+			id={inputId}
+			class="input pr-9"
+			type="search"
+			autocomplete="off"
+			placeholder={selected.length ? 'Ajouter une station de secours…' : hint}
+			bind:value={query}
+			oninput={() => {
+				open = true;
+				highlighted = 0;
+			}}
+			onfocus={() => (open = true)}
+			onblur={() => setTimeout(() => (open = false), 150)}
+			{onkeydown}
+			role="combobox"
+			aria-expanded={open && items.length > 0}
+			aria-controls="{inputId}-list"
+			aria-autocomplete="list"
+		/>
+		{#if loading}
+			<span
+				class="absolute top-1/2 right-3 size-4 -translate-y-1/2 animate-spin rounded-full border-2 border-stone-300 border-t-brand-600"
+			></span>
+		{/if}
+	</div>
+
+	{#if open && items.length}
+		<div
+			id="{inputId}-list"
+			role="listbox"
+			class="absolute z-20 mt-1 max-h-80 w-full overflow-auto rounded-xl border border-stone-200 bg-white py-1 shadow-lg dark:border-stone-700 dark:bg-stone-900"
+		>
+			{#if stationHits.length}
+				<p class="px-3 pt-2 pb-1 text-[11px] font-semibold tracking-wide text-stone-500 uppercase">Stations</p>
+				{#each stationHits as s, i (s.id)}
+					<button
+						type="button"
+						role="option"
+						aria-selected={i === highlighted}
+						class={optionClass(i)}
 						onmousedown={(e) => e.preventDefault()}
-						onclick={() => add(s.id)}
+						onclick={() => pick({ type: 'station', station: s })}
 					>
 						<span class="font-medium">{s.name}</span>
 						<span class="shrink-0 text-xs text-stone-500">n° {s.id}</span>
 					</button>
-				</li>
-			{/each}
-		</ul>
+				{/each}
+			{/if}
+			{#if places.length}
+				<p class="px-3 pt-2 pb-1 text-[11px] font-semibold tracking-wide text-stone-500 uppercase">
+					Lieux <span class="font-normal normal-case">· ajoute la station la plus proche</span>
+				</p>
+				{#each places as p, j (p.name + p.lat + p.lon)}
+					{@const i = stationHits.length + j}
+					<button
+						type="button"
+						role="option"
+						aria-selected={i === highlighted}
+						class={optionClass(i)}
+						onmousedown={(e) => e.preventDefault()}
+						onclick={() => pick({ type: 'place', place: p })}
+					>
+						<span class="font-medium">{p.name}</span>
+						<span class="shrink-0 text-xs text-stone-500">{p.category}</span>
+					</button>
+				{/each}
+			{/if}
+		</div>
 	{/if}
 </div>
