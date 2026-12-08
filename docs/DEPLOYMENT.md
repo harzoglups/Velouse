@@ -68,7 +68,7 @@ Les tuiles et polices ne sont ni dans git ni dans le binaire. Pour les (re)tél�
 
 ```bash
 go install github.com/protomaps/go-pmtiles@latest   # une fois
-scripts/fetch-map-assets.sh                          # → ./data/tiles (~31 Mo)
+scripts/fetch-map-assets.sh                          # → ./data/tiles (~31 Mo) + index de recherche places.json
 ./deploy.sh --with-tiles
 ```
 

@@ -3,6 +3,8 @@
 #   toulouse.pmtiles        vector tiles of the Toulouse area (Protomaps daily build, ODbL)
 #   fonts/<stack>/<range>.pbf  glyphs (Noto Sans, OFL) for Latin text
 #   sprites/light*.{json,png}  map icons
+#   places.json             place search index (streets, stops, points of interest)
+#                           extracted from the tiles by tools/placesindex
 # Requires go-pmtiles: go install github.com/protomaps/go-pmtiles@latest
 # Usage: scripts/fetch-map-assets.sh [dest_dir]
 set -euo pipefail
@@ -40,4 +42,8 @@ done
 for f in light.json light.png light@2x.json light@2x.png dark.json dark.png dark@2x.json dark@2x.png; do
   curl -sf -o "$DEST/sprites/$f" "$ASSETS/sprites/v4/$f"
 done
+echo "place index"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+DEST_ABS="$(cd "$DEST" && pwd)"
+(cd "$ROOT/tools/placesindex" && go run . -pmtiles "$DEST_ABS/toulouse.pmtiles" -out "$DEST_ABS/places.json" -bbox "$BBOX")
 du -sh "$DEST"

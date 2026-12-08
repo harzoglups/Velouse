@@ -6,6 +6,7 @@ require (
 	github.com/klauspost/compress v1.20.5
 	github.com/parquet-go/parquet-go v0.33.1
 	golang.org/x/crypto/x509roots/fallback v0.0.0-20261204221139-988db5b9fb6e
+	golang.org/x/text v0.44.0
 	modernc.org/sqlite v1.64.0
 )
 

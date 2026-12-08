@@ -43,17 +43,20 @@ internal/
     stats/               # calculs de disponibilité et de trajet (fonctions pures)
     importer/            # normalisation d'une source historique → DaySeries
     rebuild/             # rejoue l'archive brute → DaySeries (base reconstructible)
+    search/              # index de lieux en mémoire, recherche au fil de la frappe
   adapter/
     gbfs/                # client HTTP GBFS v3 (timeouts, retries)
     sqlite/              # dépôts (repositories) + migrations SQL embarquées
     rawarchive/          # écriture/lecture JSONL zstd par jour
     maxhalford/          # lecture Parquet, normalisation des colonnes et identifiants
+    placesfile/          # lecture de data/tiles/places.json
   httpapi/               # handlers, DTO JSON, cache, healthz, site (SPA) et /tiles/
   webui/                 # go:embed du site compilé (dist/ généré par `npm run build`)
 web/                     # SvelteKit 3 / Svelte 5 (SPA) : routes /, /carte, /station/{id}, /a-propos ;
                          # #lib/api.ts (client typé), state.svelte.ts (trajet ↔ URL + localStorage),
                          # components/ (StationPicker, StationMap, TripResult, Heatmap, TimeRange)
 scripts/                 # fetch-map-assets.sh, pull-backup.sh, install-backup-agent.sh
+tools/placesindex/       # module Go séparé : extrait l'index des lieux des tuiles (places.json)
 Dockerfile               # image `scratch` + binaire cross-compilé par deploy.sh
 docker-compose.yml       # services collect + serve (aucune valeur privée)
 deploy.sh                # déploiement (lit deploy.local.conf, non versionné)

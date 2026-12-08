@@ -29,6 +29,7 @@ import (
 
 	"github.com/harzoglups/velouse/internal/adapter/gbfs"
 	"github.com/harzoglups/velouse/internal/adapter/maxhalford"
+	"github.com/harzoglups/velouse/internal/adapter/placesfile"
 	"github.com/harzoglups/velouse/internal/adapter/rawarchive"
 	"github.com/harzoglups/velouse/internal/adapter/sqlite"
 	"github.com/harzoglups/velouse/internal/httpapi"
@@ -36,6 +37,7 @@ import (
 	"github.com/harzoglups/velouse/internal/usecase/compact"
 	"github.com/harzoglups/velouse/internal/usecase/importer"
 	"github.com/harzoglups/velouse/internal/usecase/rebuild"
+	"github.com/harzoglups/velouse/internal/usecase/search"
 	"github.com/harzoglups/velouse/internal/usecase/stats"
 	"github.com/harzoglups/velouse/internal/webui"
 )
@@ -144,6 +146,13 @@ func runServe(args []string, log *slog.Logger) error {
 	if *tiles == "" {
 		*tiles = filepath.Join(*data, "tiles")
 	}
+	var places *search.Index
+	if list, err := placesfile.Load(filepath.Join(*tiles, "places.json")); err == nil {
+		places = search.NewIndex(list)
+		log.Info("place index loaded", "places", places.Len())
+	} else {
+		log.Warn("no place index, /api/places disabled", "err", err)
+	}
 	var site iofs.FS
 	if webui.Available() {
 		site = webui.FS()
@@ -164,6 +173,7 @@ func runServe(args []string, log *slog.Logger) error {
 			Log:          log,
 			Version:      version,
 			Site:         site,
+			Places:       places,
 			TilesDir:     *tiles,
 		}).Handler(),
 		ReadHeaderTimeout: 5 * time.Second,

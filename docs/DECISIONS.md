@@ -105,3 +105,8 @@ Format court : contexte → décision → conséquences. Les plus récentes en b
 ### D23 — Compression gzip dans le binaire
 **Contexte** : le reverse proxy du serveur ne compresse pas les réponses (`/api/stations` : 113 Ko).
 **Décision** : middleware gzip (stdlib) pour JSON, HTML, JS, CSS, SVG ; jamais pour `/tiles/` ni les requêtes `Range`.
+
+### D24 — Recherche de lieux auto-hébergée, extraite des tuiles
+**Contexte** : on connaît sa destination (« gare Saint-Agne »), pas le nom de la station. Nominatim interdit l'auto-complétion, la Base Adresse Nationale ne connaît pas les gares ni les lieux, les instances Overpass publiques sont instables.
+**Décision** : `tools/placesindex` (module Go séparé, pour ne pas alourdir le serveur) extrait des tuiles PMTiles les lieux nommés (arrêts et gares, rues, quartiers, universités, hôpitaux, parcs, sites d'activité…) → `data/tiles/places.json` (~15 000 entrées, ~1 Mo). Le serveur le charge en mémoire et répond à `/api/places?q=` (mots en préfixe, sans accents, mots-clés cachés par catégorie : « gare », « métro », « fac »…).
+**Conséquences** : aucune dépendance externe, aucune requête de l'utilisateur envoyée à un tiers, données cohérentes avec la carte (OSM, ODbL). Pas de recherche à l'adresse précise (numéro de rue).

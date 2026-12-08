@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/harzoglups/velouse/internal/adapter/sqlite"
+	"github.com/harzoglups/velouse/internal/usecase/search"
 	"github.com/harzoglups/velouse/internal/usecase/stats"
 )
 
@@ -27,6 +28,7 @@ type Server struct {
 	Status       StatusReader
 	StationsRepo StationReader
 	Stats        *stats.Service
+	Places       *search.Index  // optional: place search (/api/places)
 	Loc          *time.Location // local time zone (default UTC)
 	MaxAge       time.Duration  // max age of the last successful collection for /healthz (default 5 min)
 	Now          func() time.Time
@@ -67,6 +69,9 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("GET /api/stations/{id}/monthly", s.monthly)
 		mux.HandleFunc("GET /api/availability", s.availability)
 		mux.HandleFunc("GET /api/trip", s.trip)
+	}
+	if s.Places != nil {
+		mux.HandleFunc("GET /api/places", s.places)
 	}
 	if s.TilesDir != "" && dirExists(s.TilesDir) {
 		mux.Handle("GET /tiles/", tilesHandler(s.TilesDir))

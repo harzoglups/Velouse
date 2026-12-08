@@ -104,6 +104,17 @@ Tendance mensuelle sur une plage horaire. Paramètres : `mode`, `range` (défaut
   "months": [ { "month": "2026-11", "ok": 0.64, "coverage": 0.93 } ] }
 ```
 
+## `GET /api/places`
+
+Recherche de lieux (gares et arrêts, rues, quartiers, points d'intérêt) au fil de la frappe. Paramètres : `q` (texte, 80 caractères max), `limit` (1–20, défaut 8). Disponible si `data/tiles/places.json` existe. `Cache-Control: public, max-age=86400`.
+
+```json
+{ "places": [ { "name": "Toulouse-Saint-Agne", "kind": "transit", "category": "Gare, métro, tram",
+                "lat": 43.57963, "lon": 1.45031 } ] }
+```
+
+La recherche de stations se fait côté client sur `/api/stations`.
+
 ## `GET /api/collector`
 
 État de la collecte : `last_success`, `runs_24h`, `ok_24h`, `stations`, `observations`, `since`.

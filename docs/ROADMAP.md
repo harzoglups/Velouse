@@ -63,6 +63,9 @@ Enjeux, pour rester proportionné :
 - [x] Lighthouse mobile en production : performance 92–94, accessibilité 100, bonnes pratiques 100, SEO 100
 - [x] Compression gzip dans le serveur Go (le reverse proxy ne compresse pas) ; jamais sur les tuiles ni les requêtes Range
 
+- [x] Recherche sur la carte : stations et lieux (gares, rues, POI) au fil de la frappe, stations les plus proches d'un lieu
+- [ ] Même recherche de lieux dans les sélecteurs de « Mon trajet »
+
 ## Phase 4 — Plus tard
 - [ ] Filtres jours fériés / vacances scolaires (zone C)
 - [ ] Détection des vélos probablement défectueux (vélo seul immobile)

@@ -4,11 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/harzoglups/velouse/internal/adapter/sqlite"
 	"github.com/harzoglups/velouse/internal/domain"
+	"github.com/harzoglups/velouse/internal/usecase/search"
 	"github.com/harzoglups/velouse/internal/usecase/stats"
 )
 
@@ -100,5 +102,21 @@ func TestTripHeatmapMonthlyStations(t *testing.T) {
 		if rec := get(t, h, path); rec.Code != 200 {
 			t.Errorf("%s: %d %s", path, rec.Code, rec.Body)
 		}
+	}
+}
+
+func TestPlacesEndpoint(t *testing.T) {
+	s := testServer()
+	s.Places = search.NewIndex([]domain.Place{{Name: "Toulouse-Saint-Agne", Kind: "transit", Lat: 43.579, Lon: 1.45}})
+	h := s.Handler()
+	rec := get(t, h, "/api/places?q=gare%20saint%20agne")
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"name":"Toulouse-Saint-Agne"`) {
+		t.Errorf("%d %s", rec.Code, rec.Body)
+	}
+	if rec := get(t, h, "/api/places?q=zzz"); rec.Code != 200 || !strings.Contains(rec.Body.String(), `"places":[]`) {
+		t.Errorf("no result: %s", rec.Body)
+	}
+	if rec := get(t, h, "/api/places?q=a&limit=99"); rec.Code != 400 {
+		t.Errorf("limit: %d", rec.Code)
 	}
 }

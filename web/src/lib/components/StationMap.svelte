@@ -8,9 +8,13 @@
 		dep?: string[];
 		arr?: string[];
 		onpick?: (id: string) => void;
+		marker?: { lon: number; lat: number } | null; // a searched place
 		class?: string;
 	}
-	let { stations, dep = [], arr = [], onpick, class: klass = 'h-80' }: Props = $props();
+	let { stations, dep = [], arr = [], onpick, marker = null, class: klass = 'h-80' }: Props = $props();
+
+	let ml: typeof import('maplibre-gl') | undefined;
+	let placeMarker: import('maplibre-gl').Marker | undefined;
 
 	let container: HTMLDivElement;
 	let map: MLMap | undefined = $state();
@@ -48,6 +52,7 @@
 					import('maplibre-gl/dist/maplibre-gl-worker.mjs?url')
 				]);
 				if (destroyed) return;
+				ml = maplibregl;
 				maplibregl.setWorkerUrl(worker.default);
 				const protocol = new Protocol();
 				maplibregl.addProtocol('pmtiles', protocol.tile);
@@ -170,6 +175,20 @@
 		const data = features();
 		(map?.getSource('stations') as GeoJSONSource | undefined)?.setData(data);
 	});
+
+	// Searched place marker.
+	$effect(() => {
+		const m = map;
+		placeMarker?.remove();
+		placeMarker = undefined;
+		if (!m || !ml || !marker) return;
+		placeMarker = new ml.Marker({ color: '#0f766e' }).setLngLat([marker.lon, marker.lat]).addTo(m);
+	});
+
+	/** Centre the map on a point. */
+	export function flyTo(lon: number, lat: number, zoom = 15.5) {
+		map?.flyTo({ center: [lon, lat], zoom });
+	}
 
 	/** Centre the map on some stations. */
 	export function focus(ids: string[]) {

@@ -114,3 +114,18 @@ export function fetchMonthly(id: string, mode: 'bikes' | 'docks', range: string,
 	const c = common(f);
 	return get<MonthlyResult>(`/api/stations/${id}/monthly`, { mode, range, days: f.days, min: c.min, type: c.type });
 }
+
+export interface Place {
+	name: string;
+	kind: string;
+	category: string;
+	lat: number;
+	lon: number;
+}
+
+export async function fetchPlaces(q: string, signal?: AbortSignal): Promise<Place[]> {
+	const res = await fetch(`/api/places?${new URLSearchParams({ q, limit: '6' })}`, { signal });
+	if (res.status === 404) return []; // index not installed
+	if (!res.ok) throw new Error(`HTTP ${res.status}`);
+	return (await res.json()).places;
+}

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/harzoglups/velouse/internal/domain"
+	"github.com/harzoglups/velouse/internal/usecase/search"
 	"github.com/harzoglups/velouse/internal/usecase/stats"
 )
 
@@ -367,4 +368,24 @@ func (s *Server) stations(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "public, max-age=30")
 	writeJSON(w, http.StatusOK, map[string]any{"updated_at": st.LastSuccess, "stations": out})
+}
+
+func (s *Server) places(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	query := strings.TrimSpace(q.Get("q"))
+	if len([]rune(query)) > 80 {
+		s.fail(w, badRequest("query too long"))
+		return
+	}
+	limit, err := intParam(q, "limit", 8, 1, 20)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	res := s.Places.Search(query, limit)
+	if res == nil {
+		res = []search.Result{}
+	}
+	w.Header().Set("Cache-Control", "public, max-age=86400")
+	writeJSON(w, http.StatusOK, map[string]any{"places": res})
 }
