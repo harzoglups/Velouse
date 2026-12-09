@@ -227,7 +227,11 @@
 				<div><dt class="text-xs text-stone-500">Relevés réussis (24 h)</dt><dd class="tabular-nums">{fmt(c.ok_24h)} / {fmt(c.runs_24h)}</dd></div>
 				<div><dt class="text-xs text-stone-500">Collecte depuis</dt><dd>{date(c.since)}</dd></div>
 				<div><dt class="text-xs text-stone-500">Stations</dt><dd class="tabular-nums">{fmt(c.stations)}</dd></div>
-				<div><dt class="text-xs text-stone-500">Historique disponible</dt><dd>{date(sys.data_first_day)} → {date(sys.data_last_day)}</dd></div>
+				<div>
+					<dt class="text-xs text-stone-500">Historique analysé</dt>
+					<dd>{date(sys.data_first_day)} → {date(sys.data_last_day)}</dd>
+					<dd class="text-xs text-stone-500">Journées complètes ; la journée en cours est ajoutée la nuit suivante (4 h).</dd>
+				</div>
 				<div><dt class="text-xs text-stone-500">Matrice des durées</dt><dd>{sys.ride_matrix ? `${ago(sys.ride_matrix.generated)} (${fmt(sys.ride_matrix.stations)} stations)` : 'absente'}</dd></div>
 				<div><dt class="text-xs text-stone-500">Lieux indexés</dt><dd class="tabular-nums">{fmt(sys.places)}</dd></div>
 				<div><dt class="text-xs text-stone-500">Base / archive brute</dt><dd>{bytes((sys.sizes?.['velouse.db'] ?? 0) + (sys.sizes?.['velouse.db-wal'] ?? 0))} / {bytes(sys.sizes?.raw)}</dd></div>
