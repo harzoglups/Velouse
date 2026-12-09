@@ -110,3 +110,16 @@ func TestExtraRootFiles(t *testing.T) {
 		}
 	}
 }
+
+func TestTechnicalStationsHidden(t *testing.T) {
+	h := seoServer()
+	if body := get(t, h, "/api/stations").Body.String(); strings.Contains(body, `"9004"`) {
+		t.Errorf("nameless station listed: %s", body)
+	}
+	if body := get(t, h, "/sitemap.xml").Body.String(); strings.Contains(body, "/station/9004") {
+		t.Errorf("nameless station in sitemap")
+	}
+	if rec := get(t, h, "/station/9004"); rec.Code != 404 {
+		t.Errorf("nameless station page: %d", rec.Code)
+	}
+}

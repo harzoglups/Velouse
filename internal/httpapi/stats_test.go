@@ -26,7 +26,7 @@ func (o oneDay) Series(_ context.Context, ids []domain.StationID, from, to strin
 type stationsRepo struct{}
 
 func (stationsRepo) Stations(context.Context) ([]domain.Station, error) {
-	return []domain.Station{{ID: "158", Name: "URSS - MARAN", Lat: 43.58, Lon: 1.449, Capacity: 20}}, nil
+	return []domain.Station{{ID: "158", Name: "URSS - MARAN", Lat: 43.58, Lon: 1.449, Capacity: 20}, {ID: "9004", Lat: 43.6, Lon: 1.44}}, nil
 }
 func (stationsRepo) LatestStatuses(context.Context) (map[domain.StationID]domain.Status, error) {
 	return map[domain.StationID]domain.Status{"158": {Mech: 2, Elec: 1, Docks: 17, Installed: true, Renting: true}}, nil

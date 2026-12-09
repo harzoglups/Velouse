@@ -106,7 +106,7 @@ func (s *Server) pageFor(ctx context.Context, path, base string) pageMeta {
 	case "/carte":
 		return pageMeta{
 			Title:       "Carte des stations VélôToulouse — Velouse",
-			Description: "Carte des 466 stations VélôToulouse avec leur état en temps réel : vélos mécaniques, vélos électriques et places libres.",
+			Description: "Carte de toutes les stations VélôToulouse avec leur état en temps réel : vélos mécaniques, vélos électriques et places libres.",
 			Path:        "/carte",
 			Body:        `<h1>Carte des stations VélôToulouse</h1><p>Vélos et places disponibles en temps réel à chaque station.</p>`,
 		}
@@ -216,7 +216,7 @@ func (s *Server) summary(ctx context.Context, id domain.StationID) stationSummar
 }
 
 func (s *Server) stationPage(ctx context.Context, id domain.StationID) (pageMeta, bool) {
-	list, err := s.StationsRepo.Stations(ctx)
+	list, err := s.publicStations(ctx)
 	if err != nil {
 		s.Log.Error("seo stations", "err", err)
 		return pageMeta{}, false
@@ -316,7 +316,7 @@ func (s *Server) sitemap(w http.ResponseWriter, r *http.Request) {
 	add("/carte")
 	add("/a-propos")
 	if s.StationsRepo != nil {
-		list, err := s.StationsRepo.Stations(r.Context())
+		list, err := s.publicStations(r.Context())
 		if err != nil {
 			s.fail(w, err)
 			return

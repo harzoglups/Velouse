@@ -24,6 +24,22 @@ type StationReader interface {
 
 const maxStations = 10
 
+// publicStations lists the stations shown on the site: the feed also holds a
+// few technical entries without name nor capacity, which are left out.
+func (s *Server) publicStations(ctx context.Context) ([]domain.Station, error) {
+	all, err := s.StationsRepo.Stations(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := all[:0:0]
+	for _, st := range all {
+		if strings.TrimSpace(st.Name) != "" {
+			out = append(out, st)
+		}
+	}
+	return out, nil
+}
+
 var stationIDRe = regexp.MustCompile(`^[0-9]{1,6}$`)
 
 type badRequest string
@@ -348,7 +364,7 @@ type liveDTO struct {
 
 func (s *Server) stations(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	list, err := s.StationsRepo.Stations(ctx)
+	list, err := s.publicStations(ctx)
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -408,7 +424,7 @@ func (s *Server) ride(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	all, err := s.StationsRepo.Stations(r.Context())
+	all, err := s.publicStations(r.Context())
 	if err != nil {
 		s.fail(w, err)
 		return

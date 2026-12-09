@@ -8,6 +8,7 @@
 	import { event as trackEvent } from '#lib/track.ts';
 	import TimeRange from '#lib/components/TimeRange.svelte';
 	import TripResult from '#lib/components/TripResult.svelte';
+	import { pct } from '#lib/format.ts';
 
 	let mounted = $state(false);
 	let showMap = $state(false);
@@ -30,6 +31,39 @@
 	// Restore the trip before the first render (URL first, then local memory):
 	// rendering the empty state first would make the layout jump.
 	if (!trip.fromQuery(page.url.searchParams)) trip.load();
+
+	// Small screens: a returning visitor (trip restored) sees a summary and the
+	// results; the form opens on demand. Large screens always show both.
+	let collapsed = $state(trip.ready);
+	// Small screens: the results follow the form; a floating button leads to
+	// them while they are out of view.
+	let resultsEl: HTMLElement | undefined = $state();
+	let resultsInView = $state(false);
+	$effect(() => {
+		if (!resultsEl) return;
+		const io = new IntersectionObserver(([e]) => (resultsInView = e.isIntersecting));
+		io.observe(resultsEl);
+		return () => io.disconnect();
+	});
+	const showJump = $derived(trip.ready && !collapsed && !resultsInView);
+	function jumpToResults() {
+		resultsEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+	}
+	function edit() {
+		collapsed = false;
+		scrollTo({ top: 0 });
+	}
+	// mean share of trips without trouble over the slots, as in TripResult
+	function average(r: Result | null): number | null {
+		const v = (r?.slots ?? []).map((s) => s.trip_ok).filter((x): x is number => x !== null);
+		return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+	}
+	const jumpLabel = $derived.by(() => {
+		const a = average(goRes);
+		if (a === null) return '';
+		const b = trip.withBack ? average(backRes) : null;
+		return b === null ? `aller ${pct(a)}` : `aller ${pct(a)} · retour ${pct(b)}`;
+	});
 
 	onMount(() => {
 		stations.load();
@@ -172,8 +206,24 @@
 	</section>
 {/if}
 
-<div class="grid gap-5 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
-	<form class="space-y-5" onsubmit={(e) => e.preventDefault()}>
+{#if collapsed && trip.ready}
+	<section class="card mb-5 flex items-start gap-3 lg:hidden" aria-label="Mon trajet">
+		<div class="min-w-0 flex-1 text-sm">
+			<p class="font-semibold">{names(trip.dep)} → {names(trip.arr)}</p>
+			<p class="text-stone-500">
+				<span class="whitespace-nowrap">aller {trip.go.replace('-', '–')}</span>
+				{#if trip.withBack}· <span class="whitespace-nowrap">retour {trip.back.replace('-', '–')}</span>{/if}
+				· <span class="whitespace-nowrap">{dayLabel}</span>
+			</p>
+		</div>
+		<button type="button" class="btn btn-ghost shrink-0 border border-stone-200 py-1.5 dark:border-stone-700" onclick={edit}
+			>Modifier</button
+		>
+	</section>
+{/if}
+
+<div class="grid gap-5 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] {showJump ? 'max-lg:pb-20' : ''}">
+	<form class="space-y-5 {collapsed && trip.ready ? 'max-lg:hidden' : ''}" onsubmit={(e) => e.preventDefault()}>
 		<div class="card space-y-4">
 			<StationPicker
 				bind:this={depPicker}
@@ -311,7 +361,7 @@
 		</details>
 	</form>
 
-	<div class="space-y-5 {trip.ready ? 'max-lg:order-first' : ''}">
+	<div class="scroll-mt-20 space-y-5" bind:this={resultsEl}>
 		{#if showMap && StationMap && wide}
 			<StationMap bind:this={map} stations={stations.list} dep={trip.dep} arr={trip.arr} {marker} onpick={pick} class="h-96" />
 		{/if}
@@ -344,3 +394,15 @@
 		{/if}
 	</div>
 </div>
+
+{#if showJump}
+	<button
+		type="button"
+		class="btn btn-primary fixed inset-x-4 z-40 justify-between rounded-full py-3 shadow-lg lg:hidden"
+		style="bottom: calc(env(safe-area-inset-bottom) + 1rem)"
+		onclick={jumpToResults}
+	>
+		<span>Voir le résultat</span>
+		<span class="tabular-nums">{loading && !jumpLabel ? 'calcul…' : jumpLabel} ↓</span>
+	</button>
+{/if}

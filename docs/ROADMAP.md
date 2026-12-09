@@ -68,6 +68,8 @@ Enjeux, pour rester proportionné :
 - [x] Période analysée au choix (tout, 12, 6, 3 mois, dernier mois, dernière semaine) avec avertissement sous 15 jours analysés
 - [x] Durée de trajet estimée automatiquement (matrice OSRM vélo hebdomadaire, repli à vol d'oiseau), réglable à la main
 - [x] Référencement : titre, description, canonique, Open Graph et texte par page rendus par le serveur, JSON-LD, sitemap, robots.txt, vraies 404 (page « Station introuvable » côté site)
+- [x] Mobile : formulaire puis résultats (ordre fixe), bouton flottant « Voir le résultat » avec les chiffres clés, résumé repliable pour un trajet mémorisé
+- [x] Stations techniques du flux (sans nom ni capacité) masquées partout
 - [x] Page /admin : statistiques d'audience anonymes (sans cookie ni IP), d'usage, techniques et système, avec tendances et comparaisons
 
 ## Phase 4 — Plus tard

@@ -16,7 +16,7 @@
 | `system_information.json` | au démarrage | fuseau `Europe/Paris`, licence |
 
 Mesures faites lors de l'exploration (décembre 2026) :
-- 466 stations, ~8 100 bornes ; `station_status` ≈ 143 Ko (≈ 6 Ko gzip).
+- 466 stations dans le flux (dont 8 entrées techniques sans nom ni capacité, masquées sur le site), ~8 100 bornes ; `station_status` ≈ 143 Ko (≈ 6 Ko gzip).
 - `last_updated` avance de **60 s** à chaque minute : le flux est réellement rafraîchi chaque minute (le `ttl` annoncé est de 5 s).
 - En soirée, ~**70 stations changent par minute** (≈ 15 %).
 - Un échantillonnage à 5 min rate des événements : sur 15 min, 222 variations intermédiaires et 4 passages à 0 vélo invisibles. ⇒ **collecte à 1 min**.
