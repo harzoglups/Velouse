@@ -73,7 +73,7 @@ func TestSitemapAndRobots(t *testing.T) {
 		t.Errorf("sitemap: %d\n%s", rec.Code, rec.Body)
 	}
 	rec = get(t, h, "/robots.txt")
-	if !strings.Contains(rec.Body.String(), "Sitemap: http://example.com/sitemap.xml") || !strings.Contains(rec.Body.String(), "Disallow: /api/") {
+	if !strings.Contains(rec.Body.String(), "Sitemap: http://example.com/sitemap.xml") || !strings.Contains(rec.Body.String(), "Disallow: /admin") || strings.Contains(rec.Body.String(), "/api/") {
 		t.Errorf("robots:\n%s", rec.Body)
 	}
 }

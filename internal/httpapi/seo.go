@@ -331,8 +331,10 @@ func (s *Server) sitemap(w http.ResponseWriter, r *http.Request) {
 	w.Write([]byte(b.String()))
 }
 
+// robots keeps /api/ open: Google renders the pages and the app needs the API
+// to show their content.
 func robots(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("Cache-Control", "public, max-age=3600")
-	fmt.Fprintf(w, "User-agent: *\nDisallow: /api/\nDisallow: /admin\nDisallow: /tiles/\n\nSitemap: %s/sitemap.xml\n", baseURL(r))
+	fmt.Fprintf(w, "User-agent: *\nDisallow: /admin\nDisallow: /tiles/\n\nSitemap: %s/sitemap.xml\n", baseURL(r))
 }
