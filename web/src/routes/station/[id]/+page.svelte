@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
-	import { goto } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
 	import {
 		fetchHeatmap,
 		fetchMonthly,
@@ -32,6 +32,23 @@
 	let error = $state('');
 
 	onMount(() => stations.load());
+
+	// Back link: a true history step when coming from the trip or the map (the
+	// page comes back as it was left), the trip planner otherwise. Matters in
+	// the installed app, which has no browser back button.
+	let from = $state<string | null>(null);
+	afterNavigate(({ from: f }) => {
+		const p = f?.url.pathname;
+		if (p === '/' || p === '/carte') from = p;
+		else if (!p) from = null; // direct arrival (search engine, shared link)
+	});
+	const backLabel = $derived(from === '/' ? 'Mon trajet' : from === '/carte' ? 'Carte' : 'Calculer un trajet');
+	function back(e: MouseEvent) {
+		if (from) {
+			e.preventDefault();
+			history.back();
+		}
+	}
 
 	$effect(() => {
 		if (id && known) trackEvent('station', { id });
@@ -87,6 +104,12 @@
 	</section>
 {:else}
 <div class="space-y-5">
+	<a
+		href={from ?? '/'}
+		onclick={back}
+		class="-my-2 inline-flex items-center gap-1 rounded-lg py-2 pr-2 text-sm font-medium text-brand-700 hover:underline dark:text-brand-100"
+		>← {backLabel}</a
+	>
 	<section class="card">
 		<p class="text-xs text-stone-500">Station n° {id}</p>
 		<h1 class="text-2xl font-bold tracking-tight">{station?.name ?? '…'}</h1>

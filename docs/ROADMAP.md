@@ -71,6 +71,7 @@ Enjeux, pour rester proportionné :
 - [x] Mobile : formulaire puis résultats (ordre fixe), bouton flottant « Voir le résultat » avec les chiffres clés, résumé repliable pour un trajet mémorisé
 - [x] Jours de la semaine dans le bloc des horaires ; réglages en cours affichés sur la ligne « Options » repliée (modifiés mis en évidence)
 - [x] Accès aux pages de station depuis le trajet : carte « Vos stations en détail » sous les résultats, stations cliquables dans le détail d'un créneau, lien depuis l'accueil
+- [x] Lien retour en haut des pages de station (« Mon trajet », « Carte » ou « Calculer un trajet » selon la provenance), page retrouvée telle qu'on l'a laissée
 - [x] Stations techniques du flux (sans nom ni capacité) masquées partout
 - [x] Page /admin : statistiques d'audience anonymes (sans cookie ni IP), d'usage, techniques et système, avec tendances et comparaisons
 

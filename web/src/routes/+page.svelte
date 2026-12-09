@@ -35,6 +35,11 @@
 	// Small screens: a returning visitor (trip restored) sees a summary and the
 	// results; the form opens on demand. Large screens always show both.
 	let collapsed = $state(trip.ready);
+	// back from a station page: reopen the page as it was left (form open or not)
+	export const snapshot = {
+		capture: () => collapsed,
+		restore: (v: boolean) => (collapsed = v)
+	};
 	// Small screens: the results follow the form; a floating button leads to
 	// them while they are out of view.
 	let resultsEl: HTMLElement | undefined = $state();
