@@ -119,3 +119,13 @@ Format court : contexte → décision → conséquences. Les plus récentes en b
 **Contexte** : la durée du trajet était réglée à la main. Options étudiées : service externe (clé, quotas, trajets envoyés à un tiers), moteur OSRM permanent sur le serveur (service de plus, mêmes données à préparer), estimation à vol d'oiseau (imprécise autour de la Garonne, du canal, de la rocade), matrice précalculée.
 **Décision** : chaque semaine (cron sur le serveur, `scripts/ride-matrix.sh`), OSRM v5.27.1 (profil `bicycle`, extrait Geofabrik Midi-Pyrénées) est lancé quelques minutes pour calculer la durée entre toutes les paires de stations → `data/ride/matrix.json` (~1 Mo), rechargé à chaud par `serve`. `/api/ride` renvoie la moyenne des paires départ × arrivée + 1 min de prise/dépose ; si une paire manque (nouvelle station), repli sur distance à vol d'oiseau × 1,3 à 15 km/h.
 **Conséquences** : vraies durées vélo, réponse instantanée, rien ne tourne en permanence, aucun tiers. Durées de station à station uniquement (pas de porte à porte) ; passer à un OSRM permanent (D26 bis) resterait simple car la préparation des données est la même.
+
+### D27 — Mesure d'audience anonyme et page /admin
+**Contexte** : savoir comment le site est utilisé, sans collecte de données personnelles, sans cookie ni bandeau.
+**Décision** :
+- Comptage côté serveur, uniquement des **compteurs agrégés par jour** dans une base séparée `data/analytics.db` (écrite par `serve` seul ; la base principale garde un seul écrivain).
+- Pages vues et événements envoyés par la page via `sendBeacon` (`/api/hit`), valeurs vérifiées par liste blanche ; textes de recherche jamais enregistrés.
+- Visiteurs uniques : empreinte SHA-256(sel du jour + IP + user-agent), sel et empreintes effacés au changement de jour (méthode Plausible) ; aucune IP stockée.
+- Exclus : DNT / GPC, robots, navigateur exclu depuis /admin (réglage local).
+- `/admin` : authentification HTTP Basic ; seul un **hash bcrypt** du mot de passe est connu (`ADMIN_PASSWORD_HASH`, base64, produit par `velouse hash-password`) ; 10 échecs en 15 min bloquent le client.
+**Conséquences** : statistiques utiles (fréquentation, usage, technique, système) sans traceur ; un redémarrage de `serve` ne fausse pas les visiteurs uniques (sel du jour persistant jusqu'à minuit).

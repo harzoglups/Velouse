@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { fetchPlaces, type Place, type Station } from '#lib/api.ts';
+	import { event as trackEvent } from '#lib/track.ts';
 	import { matches, words } from '#lib/text.ts';
 
 	export type Pick = { type: 'station'; station: Station } | { type: 'place'; place: Place };
@@ -54,6 +55,7 @@
 	]);
 
 	function pick(p: Pick) {
+		if (p.type === 'place') trackEvent('place', { category: p.place.category });
 		onpick(p);
 		query = p.type === 'station' ? p.station.name : p.place.name;
 		open = false;

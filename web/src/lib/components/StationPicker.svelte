@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { fetchPlaces, type Place, type Station } from '#lib/api.ts';
+	import { event as trackEvent } from '#lib/track.ts';
 	import { distance, formatDistance, matches, words } from '#lib/text.ts';
 
 	interface Props {
@@ -116,6 +117,7 @@
 			onlocate?.([it.station]);
 			suggestAround(it.station.id);
 		} else {
+			trackEvent('place', { category: it.place.category });
 			const list = nearest(it.place);
 			if (list.length) add(list[0].s.id); // the closest station is what the user means
 			onlocate?.(list.length ? [it.place, list[0].s] : [it.place], it.place);

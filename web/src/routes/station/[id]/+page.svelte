@@ -14,6 +14,7 @@
 	import { level, pct, plural } from '#lib/format.ts';
 	import { stations, trip } from '#lib/state.svelte.ts';
 	import Heatmap from '#lib/components/Heatmap.svelte';
+	import { event as trackEvent } from '#lib/track.ts';
 	import TimeRange from '#lib/components/TimeRange.svelte';
 
 	const id = $derived(page.params.id ?? '');
@@ -27,6 +28,10 @@
 	let error = $state('');
 
 	onMount(() => stations.load());
+
+	$effect(() => {
+		if (id) trackEvent('station', { id });
+	});
 
 	$effect(() => {
 		const sid = id;

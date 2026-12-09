@@ -5,6 +5,7 @@
 	import { fetchRide, fetchTrip, PERIODS, type Place, type RideEstimate, type TripResult as Result } from '#lib/api.ts';
 	import { trip, stations } from '#lib/state.svelte.ts';
 	import StationPicker from '#lib/components/StationPicker.svelte';
+	import { event as trackEvent } from '#lib/track.ts';
 	import TimeRange from '#lib/components/TimeRange.svelte';
 	import TripResult from '#lib/components/TripResult.svelte';
 
@@ -48,6 +49,7 @@
 
 	async function openMap(t: 'dep' | 'arr') {
 		target = t;
+		if (!showMap) trackEvent('map', { page: '/' });
 		showMap = true;
 		StationMap ??= (await import('#lib/components/StationMap.svelte')).default;
 	}
@@ -128,6 +130,16 @@
 				goRes = a;
 				backRes = r;
 				error = '';
+				trackEvent('trip', {
+					dep: dep.join(','),
+					arr: arr.join(','),
+					period: filters.period,
+					days: filters.days,
+					type: filters.type,
+					min: String(filters.min),
+					ride: trip.rideAuto ? 'auto' : 'manual',
+					back: withBack ? 'yes' : 'no'
+				});
 			} catch (e) {
 				if (id === seq) error = `Impossible de calculer : ${(e as Error).message}`;
 			} finally {

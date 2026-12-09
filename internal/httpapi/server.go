@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/harzoglups/velouse/internal/adapter/sqlite"
+	"github.com/harzoglups/velouse/internal/usecase/analytics"
 	"github.com/harzoglups/velouse/internal/usecase/search"
 	"github.com/harzoglups/velouse/internal/usecase/stats"
 )
@@ -35,8 +36,12 @@ type Server struct {
 	Now          func() time.Time
 	Log          *slog.Logger
 	Version      string
-	Site         fs.FS  // built site; nil = embedded placeholder page
-	TilesDir     string // map assets directory; empty or missing = no /tiles/
+	Site         fs.FS               // built site; nil = embedded placeholder page
+	TilesDir     string              // map assets directory; empty or missing = no /tiles/
+	Analytics    *analytics.Recorder // optional: anonymous audience measurement
+	Admin        *AdminAuth          // optional: /admin (disabled without credentials)
+	DataDir      string              // for disk usage on /admin
+	DataRange    func(ctx context.Context) (first, last string, err error)
 
 	cache *responseCache
 }
@@ -78,8 +83,16 @@ func (s *Server) Handler() http.Handler {
 	if s.TilesDir != "" && dirExists(s.TilesDir) {
 		mux.Handle("GET /tiles/", tilesHandler(s.TilesDir))
 	}
-	mux.Handle("GET /", siteHandler(site))
-	return securityHeaders(withGzip(mux))
+	pages := siteHandler(site)
+	if s.Analytics != nil {
+		mux.HandleFunc("POST /api/hit", s.hit)
+		// /admin: the SPA page and its data, behind authentication
+		mux.Handle("GET /admin", s.Admin.Wrap(pages))
+		mux.Handle("GET /admin/{rest...}", s.Admin.Wrap(pages))
+		mux.Handle("GET /admin/api/stats", s.Admin.Wrap(http.HandlerFunc(s.adminStats)))
+	}
+	mux.Handle("GET /", pages)
+	return securityHeaders(withGzip(s.withAPIMetrics(mux)))
 }
 
 type health struct {

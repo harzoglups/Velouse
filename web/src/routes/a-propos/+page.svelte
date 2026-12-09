@@ -48,6 +48,19 @@
 		navigateur. Le code est libre (MIT) :
 		<a class="underline" href="https://github.com/harzoglups/velouse">github.com/harzoglups/velouse</a>.
 	</p>
+
+	<h2 class="pt-2 text-lg font-semibold">Mesure d’audience</h2>
+	<p>
+		Pour savoir si le site est utile, Velouse compte anonymement ses visites : <strong>aucun cookie, aucun
+		identifiant, aucune adresse IP conservée</strong>. Seuls des totaux par jour sont gardés (pages vues, trajets
+		calculés, type d’appareil, site d’origine…). Les visiteurs d’une même journée sont distingués par une empreinte
+		chiffrée renouvelée chaque jour puis effacée : il est impossible de reconnaître quelqu’un d’un jour à
+		l’autre. Ce que vous tapez dans les recherches n’est jamais enregistré.
+	</p>
+	<p>
+		Si votre navigateur demande à ne pas être suivi (option « Do Not Track » ou « Global Privacy Control »), rien
+		n’est compté.
+	</p>
 	<p class="text-sm text-stone-500">
 		Velouse n’est affilié ni à Tisséo, ni à Toulouse Métropole, ni à JCDecaux.
 	</p>

@@ -124,6 +124,14 @@ Durée estimée d'un trajet à vélo. Paramètres : `dep`, `arr` (ids, 1 à 10 c
 { "minutes": 30, "source": "estimate", "distance_km": 7.3 }
 ```
 
+## `POST /api/hit`
+
+Mesure d'audience anonyme (D27), envoyée par la page avec `sendBeacon`. Corps JSON : page vue `{"k":"pv","p":"/carte","entry":true,"r":"<referrer>","w":390,"s":false}` ou événement `{"k":"ev","e":"trip|station|place|map","d":{…}}`. Toujours `204`, rien n'est renvoyé. Ignoré si `DNT: 1`, `Sec-GPC: 1` ou robot ; toute valeur hors liste autorisée est ignorée.
+
+## `GET /admin/api/stats` (authentifié)
+
+Statistiques agrégées des `days` derniers jours (1–730, défaut 30) et de la période précédente : séries par jour, totaux, classements (pages, origines, appareils, navigateurs, systèmes, écrans, heures, trajets, stations, lieux, options), métriques de l'API (appels, erreurs, médiane et 95e centile, cache) et état du système. Authentification HTTP Basic, `Cache-Control: no-store`.
+
 ## `GET /api/collector`
 
 État de la collecte : `last_success`, `runs_24h`, `ok_24h`, `stations`, `observations`, `since`.

@@ -34,6 +34,9 @@ services:
       - VIRTUAL_PORT=8080
       - LETSENCRYPT_HOST=${APP_HOST}
       - LETSENCRYPT_EMAIL=${LETSENCRYPT_EMAIL}
+      # /admin (anonymous audience statistics); disabled when empty
+      - ADMIN_USER=${ADMIN_USER}
+      - ADMIN_PASSWORD_HASH=${ADMIN_PASSWORD_HASH}
     volumes:
       - ./data:/data
     healthcheck:

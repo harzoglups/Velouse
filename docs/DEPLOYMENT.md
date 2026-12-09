@@ -123,3 +123,16 @@ Planification (crontab de l'utilisateur du serveur, une fois par semaine) :
 ```cron
 17 4 * * 1 cd <VPS_PATH> && ./scripts/ride-matrix.sh >> data/ride/cron.log 2>&1
 ```
+
+## Page /admin (statistiques)
+
+La page `/admin` n'existe que si `ADMIN_USER` et `ADMIN_PASSWORD_HASH` sont définis dans le `.env` du serveur. Le mot de passe n'est jamais stocké : seule son empreinte bcrypt l'est.
+
+```bash
+# sur le poste local, le mot de passe est saisi sans être affiché
+go run ./cmd/velouse hash-password
+# → ADMIN_PASSWORD_HASH=…  (à copier dans <VPS_PATH>/.env avec ADMIN_USER=…)
+./deploy.sh   # serve relit le .env au redémarrage
+```
+
+Les statistiques sont dans `data/analytics.db` (compteurs par jour, quelques Ko par mois).

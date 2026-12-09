@@ -1,9 +1,15 @@
 <script lang="ts">
 	import '../app.css';
 	import { page } from '$app/state';
+	import { afterNavigate } from '$app/navigation';
+	import { pageview } from '#lib/track.ts';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
+
+	afterNavigate(({ to }) => {
+		if (to) pageview(to.url.pathname);
+	});
 
 	const links = [
 		{ href: '/', label: 'Mon trajet' },

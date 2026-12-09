@@ -45,6 +45,7 @@ internal/
     rebuild/             # rejoue l'archive brute → DaySeries (base reconstructible)
     search/              # index de lieux en mémoire, recherche au fil de la frappe
     ride/                # durée de trajet : matrice station → station + repli à vol d'oiseau
+    analytics/           # mesure d'audience anonyme : compteurs par jour, empreinte quotidienne
   adapter/
     gbfs/                # client HTTP GBFS v3 (timeouts, retries)
     sqlite/              # dépôts (repositories) + migrations SQL embarquées

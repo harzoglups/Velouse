@@ -12,7 +12,9 @@
 package main
 
 import (
+	"bufio"
 	"context"
+	"encoding/base64"
 	"errors"
 	"flag"
 	"fmt"
@@ -22,11 +24,14 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 	_ "time/tzdata" // the runtime image has no zoneinfo
 
+	"golang.org/x/crypto/bcrypt"
 	_ "golang.org/x/crypto/x509roots/fallback" // the runtime image has no CA bundle
+	"golang.org/x/term"
 
 	"github.com/harzoglups/velouse/internal/adapter/gbfs"
 	"github.com/harzoglups/velouse/internal/adapter/maxhalford"
@@ -37,6 +42,7 @@ import (
 	"github.com/harzoglups/velouse/internal/adapter/sqlite"
 	"github.com/harzoglups/velouse/internal/domain"
 	"github.com/harzoglups/velouse/internal/httpapi"
+	"github.com/harzoglups/velouse/internal/usecase/analytics"
 	"github.com/harzoglups/velouse/internal/usecase/collect"
 	"github.com/harzoglups/velouse/internal/usecase/compact"
 	"github.com/harzoglups/velouse/internal/usecase/importer"
@@ -77,6 +83,8 @@ func main() {
 		err = runRebuild(args, log)
 	case "build-ride-matrix":
 		err = runBuildRideMatrix(args, log)
+	case "hash-password":
+		err = runHashPassword()
 	case "healthcheck":
 		err = runHealthcheck(args)
 	case "version":
@@ -92,7 +100,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: velouse <collect|serve|backup|compact|import-maxhalford|rebuild|build-ride-matrix|healthcheck|version> [flags]")
+	fmt.Fprintln(os.Stderr, "usage: velouse <collect|serve|backup|compact|import-maxhalford|rebuild|build-ride-matrix|hash-password|healthcheck|version> [flags]")
 }
 
 func dbPath(dataDir string) string { return filepath.Join(dataDir, "velouse.db") }
@@ -170,6 +178,22 @@ func runServe(args []string, log *slog.Logger) error {
 	}
 	defer store.Close()
 
+	// Anonymous audience measurement: its own database, written only here.
+	aStore, err := sqlite.OpenAnalytics(filepath.Join(*data, "analytics.db"))
+	if err != nil {
+		return err
+	}
+	defer aStore.Close()
+	recorder := &analytics.Recorder{Store: aStore, Loc: loc, Log: log}
+
+	admin, err := adminFromEnv()
+	if err != nil {
+		return err
+	}
+	if admin == nil {
+		log.Warn("ADMIN_USER / ADMIN_PASSWORD_HASH not set: /admin disabled")
+	}
+
 	srv := &http.Server{
 		Addr: *addr,
 		Handler: (&httpapi.Server{
@@ -183,6 +207,10 @@ func runServe(args []string, log *slog.Logger) error {
 			Places:       places,
 			Rides:        &ridefile.Watcher{Path: ridePath(*data)},
 			TilesDir:     *tiles,
+			Analytics:    recorder,
+			Admin:        admin,
+			DataDir:      *data,
+			DataRange:    store.DataRange,
 		}).Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
@@ -197,6 +225,12 @@ func runServe(args []string, log *slog.Logger) error {
 		defer cancel()
 		srv.Shutdown(shutdown)
 	}()
+	flushed := make(chan struct{})
+	go func() {
+		recorder.Run(ctx, time.Minute)
+		close(flushed)
+	}()
+	defer func() { <-flushed }() // last flush before exit
 	log.Info("serving", "addr", *addr, "version", version)
 	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 		return err
@@ -397,5 +431,58 @@ func runBuildRideMatrix(args []string, log *slog.Logger) error {
 		return err
 	}
 	log.Info("ride matrix written", "stations", len(stations), "routed", fmt.Sprintf("%.1f%%", share*100))
+	return nil
+}
+
+// adminFromEnv reads the /admin credentials: ADMIN_USER and
+// ADMIN_PASSWORD_HASH (base64 bcrypt hash from `velouse hash-password`).
+func adminFromEnv() (*httpapi.AdminAuth, error) {
+	user, hash := os.Getenv("ADMIN_USER"), os.Getenv("ADMIN_PASSWORD_HASH")
+	if user == "" || hash == "" {
+		return nil, nil
+	}
+	h, err := httpapi.DecodeHash(hash)
+	if err != nil {
+		return nil, fmt.Errorf("ADMIN_PASSWORD_HASH: %w", err)
+	}
+	return &httpapi.AdminAuth{User: user, Hash: h}, nil
+}
+
+// runHashPassword asks for a password (hidden when typed in a terminal) and
+// prints the line to put in the server's .env. The password itself is never
+// stored anywhere.
+func runHashPassword() error {
+	read := func(prompt string) ([]byte, error) {
+		fd := int(os.Stdin.Fd())
+		if term.IsTerminal(fd) {
+			fmt.Fprint(os.Stderr, prompt)
+			b, err := term.ReadPassword(fd)
+			fmt.Fprintln(os.Stderr)
+			return b, err
+		}
+		line, err := bufio.NewReader(os.Stdin).ReadString('\n')
+		return []byte(strings.TrimRight(line, "\r\n")), err
+	}
+	pass, err := read("Mot de passe : ")
+	if err != nil {
+		return err
+	}
+	if len(pass) < 12 {
+		return errors.New("12 caractères minimum")
+	}
+	if term.IsTerminal(int(os.Stdin.Fd())) {
+		again, err := read("Confirmation : ")
+		if err != nil {
+			return err
+		}
+		if string(again) != string(pass) {
+			return errors.New("les deux saisies diffèrent")
+		}
+	}
+	hash, err := bcrypt.GenerateFromPassword(pass, 12)
+	if err != nil {
+		return err
+	}
+	fmt.Println("ADMIN_PASSWORD_HASH=" + base64.StdEncoding.EncodeToString(hash))
 	return nil
 }
