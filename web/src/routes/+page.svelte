@@ -187,6 +187,12 @@
 	const dayLabel = $derived(
 		({ '1-5': 'jours ouvrés', '6-7': 'week-ends', all: 'tous les jours' } as Record<string, string>)[trip.filters.days] ?? 'jours choisis'
 	);
+	// current options, shown on the folded "Options" line; non-default ones stand out
+	const optionTags = $derived([
+		{ text: trip.filters.min > 1 ? `au moins ${trip.filters.min} vélos` : '1 vélo suffit', changed: trip.filters.min > 1 },
+		{ text: trip.filters.type === 'electric' ? 'électrique' : 'tout vélo', changed: trip.filters.type === 'electric' },
+		{ text: PERIODS.find((p) => p.value === trip.filters.period)?.label ?? '', changed: trip.filters.period !== '12m' }
+	]);
 	const periodLabel = $derived(PERIODS.find((p) => p.value === trip.filters.period)?.short ?? '');
 </script>
 
@@ -263,6 +269,19 @@
 		{/if}
 
 		<div class="card space-y-4">
+			<div>
+				<span class="label">Jours de la semaine</span>
+				<div class="flex flex-wrap gap-1.5">
+					{#each [['1-5', 'Lun–Ven'], ['6-7', 'Week-end'], ['all', 'Tous']] as [v, l] (v)}
+						<button
+							type="button"
+							class="btn py-1.5 {trip.filters.days === v ? 'btn-primary' : 'btn-ghost border border-stone-200 dark:border-stone-700'}"
+							aria-pressed={trip.filters.days === v}
+							onclick={() => (trip.filters.days = v)}>{l}</button
+						>
+					{/each}
+				</div>
+			</div>
 			<TimeRange label="Aller : je pars entre" id="go" bind:value={trip.go} />
 			<label class="flex items-center gap-2 text-sm font-medium">
 				<input type="checkbox" class="size-4 accent-brand-600" bind:checked={trip.withBack} />
@@ -311,21 +330,21 @@
 
 		<details class="card group">
 			<summary class="cursor-pointer list-none text-sm font-semibold">
-				<span class="flex items-center justify-between">Options <span class="text-stone-400 group-open:rotate-180">⌄</span></span>
-			</summary>
-			<div class="mt-4 space-y-4">
-				<div>
-					<span class="label">Jours</span>
-					<div class="flex flex-wrap gap-1.5">
-						{#each [['1-5', 'Lun–Ven'], ['6-7', 'Week-end'], ['all', 'Tous']] as [v, l] (v)}
-							<button
-								type="button"
-								class="btn py-1.5 {trip.filters.days === v ? 'btn-primary' : 'btn-ghost border border-stone-200 dark:border-stone-700'}"
-								onclick={() => (trip.filters.days = v)}>{l}</button
+				<span class="flex items-center gap-2">
+					Options
+					<span class="flex min-w-0 flex-1 flex-wrap gap-1 font-normal group-open:hidden">
+						{#each optionTags as t (t.text)}
+							<span
+								class="rounded-full px-2 py-0.5 text-xs {t.changed
+									? 'bg-brand-50 font-medium text-brand-700 dark:bg-brand-700/20 dark:text-brand-100'
+									: 'bg-stone-100 text-stone-600 dark:bg-stone-800 dark:text-stone-300'}">{t.text}</span
 							>
 						{/each}
-					</div>
-				</div>
+					</span>
+					<span class="ml-auto text-stone-400 group-open:rotate-180">⌄</span>
+				</span>
+			</summary>
+			<div class="mt-4 space-y-4">
 				<div>
 					<span class="label">Vélos nécessaires au départ</span>
 					<div class="flex flex-wrap gap-1.5">
