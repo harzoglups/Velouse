@@ -8,20 +8,23 @@ Exemple de question à laquelle le site répond :
 
 > « J'arrive à la gare Saint-Agne entre 7 h et 9 h, je repars du travail entre 16 h et 20 h. Sur les stations URSS – Maran ou Saint-Agne Gare au départ, Coriolis – Dupouy ou Marin – Reboul à l'arrivée, quel risque ai-je de ne pas trouver de vélo ou de place ? »
 
-Site : <https://velouse.cussou.com> *(en construction)*
+**Site : <https://velouse.cussou.com>**
 
-Projet gratuit, open-source, sans publicité ni compte utilisateur.
+Projet gratuit, open-source, sans publicité, sans compte ni cookie.
 
-## Fonctionnalités prévues
+## Fonctionnalités
 
-- Carte de toutes les stations avec leur état en direct
-- Choix d'une ou plusieurs stations de départ et d'arrivée, ou d'un lieu (gare, rue, université…) : les stations les plus proches sont proposées
-- Probabilité de trouver au moins *N* vélos (ou un vélo électrique) / au moins une place, par créneau de 15 min
-- Vue « trajet » : départ, arrivée à *t + durée*, risque combiné
-- Heatmaps jour × heure, tendances mensuelles
-- Application installable (PWA), application Android envisagée
+- **Mon trajet** : une ou plusieurs stations de départ et d'arrivée, ou un lieu (gare, rue, université…) dont les stations les plus proches sont proposées ; plages horaires aller et retour
+- Probabilité de trouver un vélo au départ (au moins *N* vélos, ou un vélo électrique) et une place à l'arrivée *durée du trajet* plus tard, par créneau de 15 min, jour de la semaine et période
+- Durée du trajet estimée automatiquement (itinéraires vélo OpenStreetMap), réglable à la main
+- Page par station : heatmap jour × heure et évolution mois par mois
+- Carte de toutes les stations avec leur état en direct, recherche de stations et de lieux
+- Application installable sur téléphone (PWA)
+- Mesure d'audience anonyme, sans cookie ni adresse IP conservée
 
-Voir [docs/ROADMAP.md](docs/ROADMAP.md).
+Les données : l'état de toutes les stations est relevé **chaque minute** depuis décembre 2026 ; l'historique antérieur (depuis août 2023, relevés toutes les 12 à 16 min) vient de l'archive publique de Max Halford.
+
+Prochaines étapes : voir [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Sources des données et licences
 
