@@ -7,6 +7,9 @@
 
 	let { children }: LayoutProps = $props();
 
+	// text for crawlers inserted by the server (seo.go), useless once the app runs
+	document.getElementById('seo')?.remove();
+
 	afterNavigate(({ to }) => {
 		if (to) pageview(to.url.pathname);
 	});

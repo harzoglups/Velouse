@@ -132,6 +132,11 @@ Mesure d'audience anonyme (D27), envoyée par la page avec `sendBeacon`. Corps J
 
 Statistiques agrégées des `days` derniers jours (1–730, défaut 30) et de la période précédente : séries par jour, totaux, classements (pages, origines, appareils, navigateurs, systèmes, écrans, heures, trajets, stations, lieux, options), métriques de l'API (appels, erreurs, médiane et 95e centile, cache) et état du système. Authentification HTTP Basic, `Cache-Control: no-store`.
 
+## `GET /sitemap.xml`, `GET /robots.txt`
+Générés par le serveur avec l'origine de la requête (`X-Forwarded-Proto` derrière le reverse proxy). Le sitemap liste l'accueil, la carte, la page « À propos » et toutes les stations ; `robots.txt` exclut `/api/`, `/admin` et `/tiles/`.
+
+Les pages du site (`/`, `/carte`, `/a-propos`, `/station/{id}`) reçoivent leur titre, description, URL canonique, Open Graph et un court texte sans JavaScript ; toute autre adresse répond 404 (`noindex`).
+
 ## `GET /api/collector`
 
 État de la collecte : `last_success`, `runs_24h`, `ok_24h`, `stations`, `observations`, `since`.

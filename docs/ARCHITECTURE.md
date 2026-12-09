@@ -54,7 +54,7 @@ internal/
     placesfile/          # lecture de data/tiles/places.json
     osrm/                # client du service `table` d'OSRM
     ridefile/            # matrice JSON, rechargée à chaud
-  httpapi/               # handlers, DTO JSON, cache, healthz, site (SPA) et /tiles/
+  httpapi/               # handlers, DTO JSON, cache, healthz, site (SPA, pages complétées pour le référencement), sitemap, robots.txt et /tiles/
   webui/                 # go:embed du site compilé (dist/ généré par `npm run build`)
 web/                     # SvelteKit 3 / Svelte 5 (SPA) : routes /, /carte, /station/{id}, /a-propos ;
                          # #lib/api.ts (client typé), state.svelte.ts (trajet ↔ URL + localStorage),

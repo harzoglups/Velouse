@@ -67,6 +67,7 @@ Enjeux, pour rester proportionné :
 - [x] Recherche de lieux dans les sélecteurs de « Mon trajet » : choisir un lieu ajoute la station la plus proche ; choisir un lieu ou une station (recherche ou carte) propose les voisines (≤ 600 m, sinon les 2 plus proches) en secours
 - [x] Période analysée au choix (tout, 12, 6, 3 mois, dernier mois, dernière semaine) avec avertissement sous 15 jours analysés
 - [x] Durée de trajet estimée automatiquement (matrice OSRM vélo hebdomadaire, repli à vol d'oiseau), réglable à la main
+- [x] Référencement : titre, description, canonique, Open Graph et texte par page rendus par le serveur, JSON-LD, sitemap, robots.txt, vraies 404 (page « Station introuvable » côté site)
 - [x] Page /admin : statistiques d'audience anonymes (sans cookie ni IP), d'usage, techniques et système, avec tendances et comparaisons
 
 ## Phase 4 — Plus tard

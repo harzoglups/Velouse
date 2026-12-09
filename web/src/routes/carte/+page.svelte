@@ -46,7 +46,7 @@
 	const bikes = (s: Station) => (s.live ? s.live.mech + s.live.elec : null);
 </script>
 
-<svelte:head><title>Carte des stations — Velouse</title></svelte:head>
+<svelte:head><title>Carte des stations VélôToulouse — Velouse</title></svelte:head>
 
 <div class="relative -mx-4 -my-5 sm:mx-0 sm:my-0">
 	<StationMap

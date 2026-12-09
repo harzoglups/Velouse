@@ -24,7 +24,7 @@ func TestSiteFallbackAndCaching(t *testing.T) {
 		code        int
 	}{
 		{"/", "no-cache", 200},
-		{"/station/158", "no-cache", 200}, // client-side route → index.html
+		{"/station/158", "no-cache", 404}, // no station list: unknown page
 		{"/_app/immutable/entry/a.js", "public, max-age=31536000, immutable", 200},
 		{"/favicon.svg", "public, max-age=3600", 200},
 		{"/missing.js", "", 404},

@@ -156,7 +156,7 @@
 	const periodLabel = $derived(PERIODS.find((p) => p.value === trip.filters.period)?.short ?? '');
 </script>
 
-<svelte:head><title>Velouse — mon trajet en VélôToulouse</title></svelte:head>
+<svelte:head><title>Velouse — vais-je trouver un VélôToulouse et une place ?</title></svelte:head>
 
 {#if !trip.ready}
 	<section class="mb-6">

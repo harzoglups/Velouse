@@ -25,3 +25,16 @@ export function distance(lat1: number, lon1: number, lat2: number, lon2: number)
 export function formatDistance(m: number): string {
 	return m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} km`;
 }
+
+const LOWER_WORDS = new Set(['de', 'du', 'des', 'la', 'le', 'les', 'l', 'd', 'et', 'au', 'aux', 'à', 'en', 'sur', 'sous']);
+
+/** "RUE DU POIDS DE L'HUILE" → "Rue du Poids de l'Huile" (same rule as TitleCase in seo.go). */
+export function titleCase(s: string): string {
+	let first = true;
+	return s.replace(/[\p{L}\p{N}]+/gu, (w) => {
+		const low = w.toLowerCase();
+		const keep = !first && LOWER_WORDS.has(low);
+		first = false;
+		return keep ? low : low.charAt(0).toUpperCase() + low.slice(1);
+	});
+}

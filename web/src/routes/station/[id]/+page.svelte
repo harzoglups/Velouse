@@ -12,6 +12,7 @@
 		type Filters
 	} from '#lib/api.ts';
 	import { level, pct, plural } from '#lib/format.ts';
+	import { titleCase } from '#lib/text.ts';
 	import { stations, trip } from '#lib/state.svelte.ts';
 	import Heatmap from '#lib/components/Heatmap.svelte';
 	import { event as trackEvent } from '#lib/track.ts';
@@ -19,6 +20,9 @@
 
 	const id = $derived(page.params.id ?? '');
 	const station = $derived(stations.byId.get(id));
+	// list loaded and the id is not in it
+	const unknown = $derived(stations.list.length > 0 && !station);
+	const known = $derived(!!station); // boolean: does not re-run effects when the list refreshes
 
 	let mode = $state<'bikes' | 'docks'>('bikes');
 	let range = $state('07:00-09:00');
@@ -30,7 +34,7 @@
 	onMount(() => stations.load());
 
 	$effect(() => {
-		if (id) trackEvent('station', { id });
+		if (id && known) trackEvent('station', { id });
 	});
 
 	$effect(() => {
@@ -39,6 +43,7 @@
 		const f = { ...filters };
 		const r = range;
 		error = '';
+		if (unknown) return;
 		Promise.all([fetchHeatmap(sid, m, f), fetchMonthly(sid, m, r, f)])
 			.then(([h, mo]) => {
 				heat = h;
@@ -59,8 +64,28 @@
 	const what = $derived(mode === 'bikes' ? 'au moins un vélo' : 'au moins une place libre');
 </script>
 
-<svelte:head><title>{station?.name ?? `Station ${id}`} — Velouse</title></svelte:head>
+<svelte:head>
+	<title
+		>{station
+			? `${titleCase(station.name)} : vélos et places VélôToulouse`
+			: unknown
+				? 'Station introuvable'
+				: `Station ${id}`} — Velouse</title
+	>
+</svelte:head>
 
+{#if unknown}
+	<section class="card max-w-xl space-y-3">
+		<h1 class="text-2xl font-bold tracking-tight">Station introuvable</h1>
+		<p class="text-sm text-stone-600 dark:text-stone-400">
+			Aucune station VélôToulouse ne porte le numéro {id}. Elle a peut-être été supprimée, ou le lien est erroné.
+		</p>
+		<p class="flex gap-4 text-sm font-medium">
+			<a class="text-brand-700 underline dark:text-brand-100" href="/carte">Voir la carte des stations</a>
+			<a class="text-brand-700 underline dark:text-brand-100" href="/">Calculer un trajet</a>
+		</p>
+	</section>
+{:else}
 <div class="space-y-5">
 	<section class="card">
 		<p class="text-xs text-stone-500">Station n° {id}</p>
@@ -158,3 +183,4 @@
 	</section>
 	{#if error}<p class="text-sm text-red-600">{error}</p>{/if}
 </div>
+{/if}
