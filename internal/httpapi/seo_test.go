@@ -36,6 +36,8 @@ func TestStationPageMeta(t *testing.T) {
 		`<h1>Station VélôToulouse Urss - Maran</h1>`,
 		"un vélo est disponible 100 % du temps et une place libre 100 % du temps",
 		"<div>app</div>",
+		`<meta property="og:image" content="https://velo.example/og.png" />`,
+		`content="summary_large_image"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("missing %q in\n%s", want, body)

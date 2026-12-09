@@ -10,7 +10,7 @@ import { version } from '$app/env';
 const sw = self as unknown as ServiceWorkerGlobalScope;
 const CACHE = `velouse-${version}`;
 const abs = (p: string) => '/' + p.replace(/^\//, '');
-const SHELL = ['/', ...immutable.map((f) => abs(f.path)), ...assets.map((f) => abs(String(f.path)))];
+const SHELL = ['/', ...immutable.map((f) => abs(f.path)), ...assets.map((f) => abs(String(f.path))).filter((p) => p !== '/og.png')]; // share image: crawlers only
 
 sw.addEventListener('install', (event) => {
 	event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => sw.skipWaiting()));

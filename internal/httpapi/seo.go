@@ -65,11 +65,14 @@ func renderPage(shell []byte, m pageMeta, base string) []byte {
 		{"og:title", m.Title},
 		{"og:description", m.Description},
 		{"og:url", url},
-		{"og:image", base + "/icon-512.png"},
+		{"og:image", base + "/og.png"},
+		{"og:image:width", "1200"},
+		{"og:image:height", "630"},
+		{"og:image:alt", "Velouse : heatmap des chances de trouver un vélo à une station VélôToulouse, par jour et par heure"},
 	} {
 		fmt.Fprintf(&head, "\t\t<meta property=\"%s\" content=\"%s\" />\n", kv[0], e(kv[1]))
 	}
-	head.WriteString("\t\t<meta name=\"twitter:card\" content=\"summary\" />\n")
+	head.WriteString("\t\t<meta name=\"twitter:card\" content=\"summary_large_image\" />\n")
 	for _, ld := range m.JSONLD {
 		b, _ := json.Marshal(ld) // escapes <, > and &: safe inside <script>
 		fmt.Fprintf(&head, "\t\t<script type=\"application/ld+json\">%s</script>\n", b)
