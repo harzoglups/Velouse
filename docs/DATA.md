@@ -65,7 +65,7 @@ Colonnes utiles : `station_id`, `name`, `latitude`, `longitude`, `capacity`, `nu
 - `flags` : bit0 `installed`, bit1 `renting`, bit2 `returning`, bit3 `connected`, bit7 `unknown` (pas de donnée).
 - Valeurs > 254 plafonnées à 254 ; `255` réservé.
 - Construction (`domain.BuildDay`) : la valeur d'une minute est le dernier état observé avant la fin de cette minute (un état vu à 08:00:30 vaut pour 08:00) ; une minute n'est connue que si un relevé réussi a eu lieu dans les **30 min** précédentes (`collector_runs` pour la collecte, instants des instantanés pour l'archive), sinon `unknown`.
-- Compaction : chaque nuit (maintenance du collecteur, après 3 h), les journées complètes non encore compactées sont construites depuis `observations` ; la purge des observations n'a lieu que si la compaction a réussi. `velouse compact` force l'opération, `velouse rebuild` reconstruit tout depuis `data/raw/`.
+- Compaction : chaque nuit (maintenance du collecteur, après 4 h : la sauvegarde du serveur arrête Docker vers 3 h 00–3 h 04), les journées complètes non encore compactées sont construites depuis `observations` ; la purge des observations n'a lieu que si la compaction a réussi. `velouse compact` force l'opération, `velouse rebuild` reconstruit tout depuis `data/raw/`.
 - Source archive : `mech` = total vélos, `elec` = 0, `disabled` = 0 ; le filtre « électrique » est indéfini sur ces jours. Statut `OPEN` → location et retour possibles, sinon station considérée fermée. Les fichiers étant mensuels en UTC, les 3 dernières heures d'un mois servent à construire le premier jour local du suivant ; si un mois manque, la journée à cheval est abandonnée (1–2 h perdues par trou, accepté).
 
 ## 3. Définitions statistiques

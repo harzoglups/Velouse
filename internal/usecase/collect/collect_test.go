@@ -173,7 +173,7 @@ func TestParseErrorStillArchives(t *testing.T) {
 func TestMaintenanceOncePerDayAfterHour(t *testing.T) {
 	dir := t.TempDir()
 	feed := &fakeFeed{snapshots: []map[domain.StationID]domain.Status{{"1": st(1)}}}
-	now := time.Date(2026, 12, 8, 2, 59, 0, 0, time.UTC)
+	now := time.Date(2026, 12, 8, 3, 59, 0, 0, time.UTC)
 	c, _, store := newCollector(feed, now)
 	c.Now = func() time.Time { return now }
 	c.BackupDir = dir
@@ -181,10 +181,10 @@ func TestMaintenanceOncePerDayAfterHour(t *testing.T) {
 
 	c.Tick(context.Background())
 	if store.purges != 0 {
-		t.Fatal("no maintenance before 03:00")
+		t.Fatal("no maintenance before 04:00")
 	}
 	for _, d := range []int{8, 9, 10} {
-		now = time.Date(2026, 12, d, 3, 1, 0, 0, time.UTC)
+		now = time.Date(2026, 12, d, 4, 1, 0, 0, time.UTC)
 		c.Tick(context.Background())
 		c.Tick(context.Background())
 	}

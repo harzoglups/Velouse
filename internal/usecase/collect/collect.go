@@ -70,7 +70,7 @@ type Collector struct {
 
 	Interval         time.Duration // polling period (default 60 s)
 	Retries          []time.Duration
-	MaintenanceHour  int           // local hour after which nightly maintenance runs (default 3)
+	MaintenanceHour  int           // local hour after which nightly maintenance runs (default 4: clear of the host backup, which stops Docker at 3:00)
 	ObservationsKeep time.Duration // default 30 days
 	RunsKeep         time.Duration // default 90 days
 	BackupDir        string        // nightly backups; empty disables them
@@ -91,7 +91,7 @@ func (c *Collector) defaults() {
 		c.Retries = []time.Duration{2 * time.Second, 5 * time.Second}
 	}
 	if c.MaintenanceHour == 0 {
-		c.MaintenanceHour = 3
+		c.MaintenanceHour = 4
 	}
 	if c.ObservationsKeep == 0 {
 		c.ObservationsKeep = 30 * 24 * time.Hour
