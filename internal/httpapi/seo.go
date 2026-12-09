@@ -263,6 +263,14 @@ var lowerWords = map[string]bool{
 	"et": true, "au": true, "aux": true, "à": true, "en": true, "sur": true, "sous": true,
 }
 
+// acronyms stay in upper case (keep in sync with web/src/lib/text.ts).
+var acronyms = map[string]bool{
+	"urss": true, "cnes": true, "onera": true, "inp": true, "laas": true, "cgb": true, "sncf": true,
+	"cnrs": true, "chu": true, "insa": true, "enac": true, "isae": true, "iut": true, "ups": true,
+	"enseeiht": true, "ensiacet": true, "ensat": true, "mjc": true, "edf": true, "zi": true, "za": true,
+	"zac": true, "rd": true, "rn": true,
+}
+
 // TitleCase turns "RUE DU POIDS DE L'HUILE" into "Rue du Poids de l'Huile".
 func TitleCase(s string) string {
 	var b strings.Builder
@@ -273,7 +281,9 @@ func TitleCase(s string) string {
 			return
 		}
 		w := strings.ToLower(string(word))
-		if first || !lowerWords[w] {
+		if acronyms[w] {
+			w = strings.ToUpper(w)
+		} else if first || !lowerWords[w] {
 			r := []rune(w)
 			r[0] = unicode.ToUpper(r[0])
 			w = string(r)

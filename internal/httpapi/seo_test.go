@@ -30,10 +30,10 @@ func TestStationPageMeta(t *testing.T) {
 		t.Fatalf("code %d", rec.Code)
 	}
 	for _, want := range []string{
-		"<title>Urss - Maran : vélos et places VélôToulouse — Velouse</title>",
+		"<title>URSS - Maran : vélos et places VélôToulouse — Velouse</title>",
 		`<link rel="canonical" href="https://velo.example/station/158" />`,
-		`<meta property="og:title" content="Urss - Maran`,
-		`<h1>Station VélôToulouse Urss - Maran</h1>`,
+		`<meta property="og:title" content="URSS - Maran`,
+		`<h1>Station VélôToulouse URSS - Maran</h1>`,
 		"un vélo est disponible 100 % du temps et une place libre 100 % du temps",
 		"<div>app</div>",
 		`<meta property="og:image" content="https://velo.example/og.png" />`,
@@ -83,6 +83,8 @@ func TestTitleCase(t *testing.T) {
 		"RUE DU POIDS DE L'HUILE": "Rue du Poids de l'Huile",
 		"ALSACE-LORRAINE - POMME": "Alsace-Lorraine - Pomme",
 		"DE GAULLE":               "De Gaulle",
+		"URSS - MARAN":            "URSS - Maran",
+		"BELIN - CNES":            "Belin - CNES",
 		"FACE AU 5 RUE RENE":      "Face au 5 Rue Rene",
 	} {
 		if got := TitleCase(in); got != want {

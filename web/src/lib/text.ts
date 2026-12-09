@@ -28,11 +28,21 @@ export function formatDistance(m: number): string {
 
 const LOWER_WORDS = new Set(['de', 'du', 'des', 'la', 'le', 'les', 'l', 'd', 'et', 'au', 'aux', 'à', 'en', 'sur', 'sous']);
 
+// acronyms stay in upper case (keep in sync with seo.go)
+const ACRONYMS = new Set([
+	'urss', 'cnes', 'onera', 'inp', 'laas', 'cgb', 'sncf', 'cnrs', 'chu', 'insa', 'enac', 'isae', 'iut', 'ups',
+	'enseeiht', 'ensiacet', 'ensat', 'mjc', 'edf', 'zi', 'za', 'zac', 'rd', 'rn'
+]);
+
 /** "RUE DU POIDS DE L'HUILE" → "Rue du Poids de l'Huile" (same rule as TitleCase in seo.go). */
 export function titleCase(s: string): string {
 	let first = true;
 	return s.replace(/[\p{L}\p{N}]+/gu, (w) => {
 		const low = w.toLowerCase();
+		if (ACRONYMS.has(low)) {
+			first = false;
+			return low.toUpperCase();
+		}
 		const keep = !first && LOWER_WORDS.has(low);
 		first = false;
 		return keep ? low : low.charAt(0).toUpperCase() + low.slice(1);
