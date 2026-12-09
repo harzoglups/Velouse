@@ -70,6 +70,7 @@ Enjeux, pour rester proportionné :
 - [x] Référencement : titre, description, canonique, Open Graph et texte par page rendus par le serveur, JSON-LD, sitemap, robots.txt, vraies 404 (page « Station introuvable » côté site)
 - [x] Mobile : formulaire puis résultats (ordre fixe), bouton flottant « Voir le résultat » avec les chiffres clés, résumé repliable pour un trajet mémorisé
 - [x] Jours de la semaine dans le bloc des horaires ; réglages en cours affichés sur la ligne « Options » repliée (modifiés mis en évidence)
+- [x] Accès aux pages de station depuis le trajet : carte « Vos stations en détail » sous les résultats, stations cliquables dans le détail d'un créneau, lien depuis l'accueil
 - [x] Stations techniques du flux (sans nom ni capacité) masquées partout
 - [x] Page /admin : statistiques d'audience anonymes (sans cookie ni IP), d'usage, techniques et système, avec tendances et comparaisons
 

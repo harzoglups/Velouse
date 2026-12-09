@@ -209,6 +209,10 @@
 		<button type="button" class="btn btn-ghost mt-3 -ml-2 text-brand-700 dark:text-brand-100" onclick={example}>
 			Voir un exemple : Gare Matabiau → Capitole
 		</button>
+		<p class="mt-1 text-sm text-stone-600 dark:text-stone-400">
+			Ou explorez une station : heures creuses, heures pleines, jour par jour →
+			<a class="font-medium text-brand-700 underline dark:text-brand-100" href="/carte">carte des stations</a>
+		</p>
 	</section>
 {/if}
 
@@ -406,6 +410,25 @@
 					{error}
 				/>
 			{/if}
+			<section class="card" aria-labelledby="stations-detail">
+				<h2 id="stations-detail" class="text-lg font-semibold">Vos stations en détail</h2>
+				<p class="mb-3 text-sm text-stone-500">Toute la semaine heure par heure, et l’évolution mois par mois.</p>
+				<ul class="divide-y divide-stone-100 dark:divide-stone-800">
+					{#each [...trip.dep.map((id) => ({ id, tone: 'dep' })), ...trip.arr.map((id) => ({ id, tone: 'arr' }))] as st (st.tone + st.id)}
+						<li>
+							<a
+								href="/station/{st.id}"
+								class="-mx-2 flex items-center gap-3 rounded-xl px-2 py-2.5 hover:bg-stone-50 dark:hover:bg-stone-800/60"
+							>
+								<span class="size-2.5 shrink-0 rounded-full {st.tone === 'dep' ? 'bg-dep' : 'bg-arr'}" aria-hidden="true"></span>
+								<span class="min-w-0 flex-1 truncate text-sm font-medium">{stations.name(st.id)}</span>
+								<span class="shrink-0 text-xs text-stone-500">{st.tone === 'dep' ? 'départ' : 'arrivée'}</span>
+								<span class="shrink-0 text-sm text-brand-700 dark:text-brand-100">Statistiques →</span>
+							</a>
+						</li>
+					{/each}
+				</ul>
+			</section>
 		{:else}
 			<div class="card grid min-h-48 place-items-center text-center text-sm text-stone-500">
 				<p>Choisissez au moins une station de départ et une station d’arrivée.</p>

@@ -122,7 +122,7 @@
 									<ul class="space-y-0.5 text-xs">
 										{#each Object.entries(s.dep_stations) as [id, r] (id)}
 											<li class="flex justify-between gap-2">
-												<span class="truncate">{stations.name(id)}</span><span class="tabular-nums">{pct(r, 1)}</span>
+												<a class="truncate underline decoration-stone-300 underline-offset-2 hover:text-brand-700 dark:decoration-stone-600 dark:hover:text-brand-100" href="/station/{id}">{stations.name(id)}</a><span class="tabular-nums">{pct(r, 1)}</span>
 											</li>
 										{/each}
 									</ul>
@@ -135,7 +135,7 @@
 									<ul class="space-y-0.5 text-xs">
 										{#each Object.entries(s.arr_stations) as [id, r] (id)}
 											<li class="flex justify-between gap-2">
-												<span class="truncate">{stations.name(id)}</span><span class="tabular-nums">{pct(r, 1)}</span>
+												<a class="truncate underline decoration-stone-300 underline-offset-2 hover:text-brand-700 dark:decoration-stone-600 dark:hover:text-brand-100" href="/station/{id}">{stations.name(id)}</a><span class="tabular-nums">{pct(r, 1)}</span>
 											</li>
 										{/each}
 									</ul>
@@ -160,7 +160,7 @@
 				Une partie de l’historique a été relevée toutes les 12 à 16 min : les vidages très brefs peuvent
 				être sous-estimés.
 			{/if}
-			Touchez un créneau pour le détail par station.
+			Touchez un créneau pour le détail par station ; touchez une station pour ses statistiques.
 		</p>
 	{/if}
 </section>
