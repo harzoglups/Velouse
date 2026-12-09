@@ -6,14 +6,16 @@ import (
 	"net/http"
 	"os"
 	"path"
+	"path/filepath"
 	"strings"
 )
 
 // siteHandler serves a single-page application: existing files as is
 // (immutable build assets cached for a year), any other path gets index.html.
 // With pages set, index.html is completed for that path (seo.go) and unknown
-// pages answer 404.
-func siteHandler(site fs.FS, pages func(r *http.Request) pageMeta) http.Handler {
+// pages answer 404. Files of extraDir (not versioned: search engine ownership
+// checks…) are served at the root when the build has no file of that name.
+func siteHandler(site fs.FS, pages func(r *http.Request) pageMeta, extraDir string) http.Handler {
 	files := http.FileServerFS(site)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
@@ -22,6 +24,11 @@ func siteHandler(site fs.FS, pages func(r *http.Request) pageMeta) http.Handler 
 		}
 		if _, err := fs.Stat(site, p); errors.Is(err, fs.ErrNotExist) {
 			if path.Ext(p) != "" { // a missing asset is a real 404
+				if extra := filepath.Join(extraDir, p); extraDir != "" && !strings.Contains(p, "/") && fileExists(extra) {
+					w.Header().Set("Cache-Control", "no-cache")
+					http.ServeFile(w, r, extra)
+					return
+				}
 				http.NotFound(w, r)
 				return
 			}
@@ -73,6 +80,11 @@ func tilesHandler(dir string) http.Handler {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		files.ServeHTTP(w, r)
 	})
+}
+
+func fileExists(name string) bool {
+	st, err := os.Stat(name)
+	return err == nil && st.Mode().IsRegular()
 }
 
 func dirExists(dir string) bool {

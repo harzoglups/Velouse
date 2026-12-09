@@ -3,6 +3,8 @@ package httpapi
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -83,6 +85,24 @@ func TestTitleCase(t *testing.T) {
 	} {
 		if got := TitleCase(in); got != want {
 			t.Errorf("%q: %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestExtraRootFiles(t *testing.T) {
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, "site"), 0o755)
+	os.WriteFile(filepath.Join(dir, "site", "google123.html"), []byte("google-site-verification: google123.html"), 0o644)
+	s := testServer()
+	s.Site = fstest.MapFS{"index.html": {Data: []byte(testShell)}}
+	s.DataDir = dir
+	h := s.Handler()
+	if rec := get(t, h, "/google123.html"); rec.Code != 200 || !strings.Contains(rec.Body.String(), "google123") {
+		t.Errorf("extra file: %d %s", rec.Code, rec.Body)
+	}
+	for _, p := range []string{"/other.html", "/site/google123.html", "/../velouse.db"} {
+		if rec := get(t, h, p); rec.Code == 200 { // 404, or 307 to the cleaned path
+			t.Errorf("%s: %d", p, rec.Code)
 		}
 	}
 }

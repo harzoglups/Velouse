@@ -136,3 +136,11 @@ go run ./cmd/velouse hash-password
 ```
 
 Les statistiques sont dans `data/analytics.db` (compteurs par jour, quelques Ko par mois).
+
+## Fichiers à la racine du site (vérification des moteurs de recherche)
+
+Les fichiers déposés dans `data/site/` sur le serveur sont servis à la racine du site (`/<nom>`), sans redéploiement, si le build ne contient pas déjà un fichier de ce nom. Exemple : le fichier de validation de Google Search Console (`google….html`) ou de Bing Webmaster Tools (`BingSiteAuth.xml`). Ces fichiers sont liés au compte de l'exploitant : ils ne sont **pas versionnés**.
+
+```bash
+scp google….html <ssh>:<VPS_PATH>/data/site/
+```

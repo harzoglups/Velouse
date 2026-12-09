@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"path"
+	"path/filepath"
 	"time"
 
 	"github.com/harzoglups/velouse/internal/adapter/sqlite"
@@ -41,7 +42,7 @@ type Server struct {
 	TilesDir     string              // map assets directory; empty or missing = no /tiles/
 	Analytics    *analytics.Recorder // optional: anonymous audience measurement
 	Admin        *AdminAuth          // optional: /admin (disabled without credentials)
-	DataDir      string              // for disk usage on /admin
+	DataDir      string              // disk usage on /admin; <DataDir>/site: extra files served at the root
 	DataRange    func(ctx context.Context) (first, last string, err error)
 
 	cache     *responseCache
@@ -85,13 +86,17 @@ func (s *Server) Handler() http.Handler {
 	if s.TilesDir != "" && dirExists(s.TilesDir) {
 		mux.Handle("GET /tiles/", tilesHandler(s.TilesDir))
 	}
+	extraDir := ""
+	if s.DataDir != "" {
+		extraDir = filepath.Join(s.DataDir, "site")
+	}
 	pages := siteHandler(site, func(r *http.Request) pageMeta {
 		return s.pageFor(r.Context(), path.Clean(r.URL.Path), baseURL(r))
-	})
+	}, extraDir)
 	mux.HandleFunc("GET /sitemap.xml", s.sitemap)
 	mux.HandleFunc("GET /robots.txt", robots)
 	if s.Analytics != nil {
-		pages := siteHandler(site, nil)
+		pages := siteHandler(site, nil, "")
 		mux.HandleFunc("POST /api/hit", s.hit)
 		// /admin: the SPA page and its data, behind authentication
 		mux.Handle("GET /admin", s.Admin.Wrap(pages))
