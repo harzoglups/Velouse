@@ -97,5 +97,5 @@ Ces définitions sont la référence pour le code et pour les textes du site.
 ## 5. Respect des sources
 
 - Une seule requête par minute vers `station_status`, une par jour vers `station_information`.
-- `User-Agent: velouse/<version> (+https://github.com/harzoglups/velouse)` — aucune donnée personnelle.
+- `User-Agent: velouse/<version> (+https://github.com/harzoglups/Velouse)` — aucune donnée personnelle.
 - Attribution affichée sur le site (page Sources) et dans le README ; données dérivées publiées sous ODbL.

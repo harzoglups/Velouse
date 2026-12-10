@@ -46,7 +46,7 @@
 	<p>
 		Velouse est gratuit, sans publicité, sans compte et sans traceur. Votre trajet n’est mémorisé que dans votre
 		navigateur. Le code est libre (MIT) :
-		<a class="underline" href="https://github.com/harzoglups/velouse">github.com/harzoglups/velouse</a>.
+		<a class="underline" href="https://github.com/harzoglups/Velouse">github.com/harzoglups/Velouse</a>.
 	</p>
 
 	<h2 class="pt-2 text-lg font-semibold">Mesure d’audience</h2>

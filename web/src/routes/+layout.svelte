@@ -55,7 +55,7 @@
 			Données : VélôToulouse (JCDecaux, Licence Ouverte), Toulouse Métropole (ODbL), historique
 			<a class="underline" href="https://github.com/MaxHalford/bike-sharing-history">bike-sharing-history</a>.
 			Carte © OpenStreetMap, Protomaps. Projet libre, non affilié à Tisséo, Toulouse Métropole ou JCDecaux —
-			<a class="underline" href="https://github.com/harzoglups/velouse">code source</a>.
+			<a class="underline" href="https://github.com/harzoglups/Velouse">code source</a>.
 		</div>
 	</footer>
 </div>

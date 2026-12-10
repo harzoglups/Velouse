@@ -132,7 +132,7 @@ func runCollect(args []string, log *slog.Logger) error {
 	defer archive.Close()
 
 	c := &collect.Collector{
-		Feed:      gbfs.New(*feed, "velouse/"+version+" (+https://github.com/harzoglups/velouse)"),
+		Feed:      gbfs.New(*feed, "velouse/"+version+" (+https://github.com/harzoglups/Velouse)"),
 		Archive:   archive,
 		Store:     store,
 		Compact:   &compact.Compactor{Store: store, Loc: loc, Log: log},
@@ -331,7 +331,7 @@ func runImport(args []string, log *slog.Logger) error {
 		Source: &maxhalford.Source{
 			BaseURL:   *base,
 			TempDir:   filepath.Join(*data, "tmp"),
-			UserAgent: "velouse/" + version + " (+https://github.com/harzoglups/velouse)",
+			UserAgent: "velouse/" + version + " (+https://github.com/harzoglups/Velouse)",
 		},
 		Store:        store,
 		Loc:          loc,
