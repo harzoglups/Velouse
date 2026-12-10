@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS day_visitors (day TEXT NOT NULL, hash BLOB NOT NULL, 
 
 // OpenAnalytics opens (and creates) the analytics database.
 func OpenAnalytics(path string) (*AnalyticsStore, error) {
-	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=busy_timeout(10000)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)")
+	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=busy_timeout(10000)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=temp_store(MEMORY)")
 	if err != nil {
 		return nil, err
 	}

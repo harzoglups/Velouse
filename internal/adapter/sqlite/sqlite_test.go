@@ -120,3 +120,16 @@ func TestBackupFile(t *testing.T) {
 		t.Errorf("backup content: %v", st)
 	}
 }
+
+// The runtime image has no /tmp: temporary files must stay in memory.
+func TestTempStoreInMemory(t *testing.T) {
+	s, err := Open(filepath.Join(t.TempDir(), "v.db"), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	var v int
+	if err := s.db.QueryRow("PRAGMA temp_store").Scan(&v); err != nil || v != 2 {
+		t.Errorf("temp_store = %d (%v), want 2 (MEMORY)", v, err)
+	}
+}

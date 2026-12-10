@@ -138,3 +138,7 @@ Format court : contexte → décision → conséquences. Les plus récentes en b
 ### D29 — Mobile : formulaire d'abord, bouton vers les résultats
 **Contexte** : sur mobile, les résultats passaient au-dessus du formulaire dès le trajet complet (pour qu'un visiteur qui revient les voie tout de suite). Pendant la saisie, ils apparaissaient hors de l'écran, la page sautait, et l'effet d'un réglage n'était pas visible.
 **Décision** : ordre fixe formulaire → résultats ; un bouton flottant « Voir le résultat » (part de trajets sans souci à l'aller et au retour) s'affiche tant que les résultats sont hors de vue. Un trajet restauré (mémoire ou lien partagé) s'ouvre sur un résumé « départ → arrivée · horaires · Modifier » suivi des résultats. Pas de défilement automatique. Grand écran inchangé (deux colonnes).
+
+### D30 — Fichiers temporaires SQLite en mémoire
+**Contexte** : l'image d'exécution (`FROM scratch`, utilisateur non root) n'a pas de `/tmp` et la racine n'est pas inscriptible. Dès qu'une requête avait besoin d'un fichier temporaire (tri du compactage d'une journée complète), SQLite échouait avec `disk I/O error (6410)` (`SQLITE_IOERR_GETTEMPPATH`). Constaté le 10 décembre 2026 : compactage de la veille en échec, purge des observations sautée (aucune perte).
+**Décision** : `PRAGMA temp_store=MEMORY` sur toutes les connexions (base principale, sauvegarde, audience). Les volumes en jeu (une journée de relevés) tiennent largement en mémoire.

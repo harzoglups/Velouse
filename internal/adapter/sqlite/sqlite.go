@@ -31,7 +31,10 @@ func Open(path string, readOnly bool) (*Store, error) {
 	dsn := "file:" + path +
 		"?_pragma=busy_timeout(10000)" +
 		"&_pragma=journal_mode(WAL)" +
-		"&_pragma=synchronous(NORMAL)"
+		"&_pragma=synchronous(NORMAL)" +
+		// temporary files (sorts, statement journals) in memory: the runtime
+		// image (FROM scratch) has no /tmp, SQLite would fail with IOERR_GETTEMPPATH
+		"&_pragma=temp_store(MEMORY)"
 	if readOnly {
 		dsn += "&_pragma=query_only(1)"
 	}
@@ -259,7 +262,7 @@ func (s *Store) Stations(ctx context.Context) ([]domain.Station, error) {
 // BackupFile writes a consistent copy of the database at src to dst without
 // applying migrations (safe to run next to an older collector).
 func BackupFile(ctx context.Context, src, dst string) error {
-	db, err := sql.Open("sqlite", "file:"+src+"?_pragma=busy_timeout(10000)")
+	db, err := sql.Open("sqlite", "file:"+src+"?_pragma=busy_timeout(10000)&_pragma=temp_store(MEMORY)")
 	if err != nil {
 		return err
 	}
